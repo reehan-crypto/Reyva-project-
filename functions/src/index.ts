@@ -1,4 +1,6 @@
 import { initializeApp } from 'firebase-admin/app';
+import { getStorage } from 'firebase-admin/storage';
+import * as authV1 from 'firebase-functions/v1/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
@@ -44,4 +46,30 @@ export const onBlock = onDocumentCreated('blocks/{blockId}', async (event) => {
   batch.set(db.doc(`users/${to}/hidden/${from}`), { at: FieldValue.serverTimestamp() });
   await batch.commit();
   await db.recursiveDelete(db.doc(`matches/${matchId(from, to)}`));
+});
+
+/**
+ * Delete account (required by the App Store): when a sign-in account is deleted, remove the
+ * profile, private details, photos, swipes, matches with their messages, and blocks.
+ * Reports someone filed stay for the safety team.
+ */
+export const onUserDeleted = authV1.user().onDelete(async (user) => {
+  const uid = user.uid;
+  await db.recursiveDelete(db.doc(`users/${uid}`));
+  const queries = [
+    db.collection('swipes').where('from', '==', uid),
+    db.collection('swipes').where('to', '==', uid),
+    db.collection('blocks').where('from', '==', uid),
+    db.collection('blocks').where('to', '==', uid),
+  ];
+  for (const q of queries) {
+    const snap = await q.get();
+    await Promise.all(snap.docs.map((d) => d.ref.delete()));
+  }
+  const matches = await db.collection('matches').where('users', 'array-contains', uid).get();
+  await Promise.all(matches.docs.map((d) => db.recursiveDelete(d.ref)));
+  await getStorage()
+    .bucket()
+    .deleteFiles({ prefix: `users/${uid}/` })
+    .catch(() => undefined);
 });

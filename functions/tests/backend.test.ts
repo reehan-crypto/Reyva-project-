@@ -231,6 +231,51 @@ describe('blocks and reports', () => {
   });
 });
 
+describe('delete account', () => {
+  it('removes the profile, swipes, matches and messages when the account is deleted', async () => {
+    const authUrl = 'http://127.0.0.1:9099';
+    const res = await fetch(
+      `${authUrl}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ returnSecureToken: true }),
+      },
+    );
+    const { localId: uid, idToken } = (await res.json()) as { localId: string; idToken: string };
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await f.doc(`users/${uid}`).set(profile(uid));
+      await f.doc(`users/${uid}/private/info`).set({ birthday: { year: 2000, month: 1, day: 1 } });
+      await f.doc(`swipes/${uid}_bob`).set({ from: uid, to: 'bob', action: 'like' });
+      await f.doc(`swipes/bob_${uid}`).set({ from: 'bob', to: uid, action: 'like' });
+      await f.doc(`matches/bob_${uid}`).set({ users: ['bob', uid] });
+      await f.doc(`matches/bob_${uid}/messages/m1`).set({ from: 'bob', text: 'hi' });
+    });
+    await fetch(`${authUrl}/identitytoolkit.googleapis.com/v1/accounts:delete?key=fake`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+    await waitFor(async () => {
+      let gone = false;
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const f = ctx.firestore();
+        const left = await Promise.all([
+          f.doc(`users/${uid}`).get(),
+          f.doc(`users/${uid}/private/info`).get(),
+          f.doc(`swipes/${uid}_bob`).get(),
+          f.doc(`swipes/bob_${uid}`).get(),
+          f.doc(`matches/bob_${uid}`).get(),
+          f.doc(`matches/bob_${uid}/messages/m1`).get(),
+        ]);
+        gone = left.every((d) => !d.exists);
+      });
+      return gone ? true : undefined;
+    }, 20000);
+  });
+});
+
 describe('photo storage', () => {
   const png = new Uint8Array([137, 80, 78, 71]);
   it('owner uploads images; others cannot upload to their folder', async () => {

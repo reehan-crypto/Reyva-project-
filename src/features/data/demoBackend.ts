@@ -1,5 +1,5 @@
 import type { Backend } from './backend';
-import { DEMO_LIKES_YOU, DEMO_PEOPLE, demoMe } from './demoData';
+import { DEMO_LIKES_YOU, DEMO_PEOPLE } from './demoData';
 import { buildDeck, matchId } from './matching';
 import type { Match, SwipeAction, UserProfile } from './types';
 
@@ -33,7 +33,7 @@ function liked(from: string, to: string) {
 export const demoBackend: Backend = {
   mode: 'demo',
   async getProfile(uid) {
-    if (!profiles.has(uid) && uid.startsWith('demo')) profiles.set(uid, demoMe(uid));
+    // Demo users start without a profile, so the preview always goes through profile setup.
     return profiles.get(uid) ?? null;
   },
   async saveProfile(profile) {
@@ -89,6 +89,12 @@ export const demoBackend: Backend = {
   },
   async report() {
     await wait();
+  },
+  async deleteAccountData(uid) {
+    profiles.delete(uid);
+    for (const key of [...swipes.keys()]) if (key.includes(uid)) swipes.delete(key);
+    for (const [id, m] of [...matches]) if (m.users.includes(uid)) matches.delete(id);
+    for (const key of [...blocks]) if (key.includes(uid)) blocks.delete(key);
   },
   async resetDemo(uid) {
     for (const key of [...swipes.keys()]) if (key.startsWith(`${uid}_`)) swipes.delete(key);

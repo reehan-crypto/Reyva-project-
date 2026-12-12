@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/features/auth';
+import { backend, ProfileProvider } from '@/features/data';
 import { colors, fontFiles } from '@/theme';
 
 export default function RootLayout() {
@@ -18,14 +19,24 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.night } }}
-          >
-            {/* Splash → sign-in: a soft cross-fade; the sign-in screen runs its own entrance. */}
-            <Stack.Screen name="sign-in" options={{ animation: 'fade', animationDuration: 460 }} />
-            <Stack.Screen name="home" options={{ animation: 'fade', animationDuration: 460 }} />
-          </Stack>
+          <ProfileProvider backend={backend}>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.night },
+              }}
+            >
+              {/* Splash → sign-in: a soft cross-fade; the sign-in screen runs its own entrance. */}
+              <Stack.Screen
+                name="sign-in"
+                options={{ animation: 'fade', animationDuration: 460 }}
+              />
+              <Stack.Screen name="home" options={{ animation: 'fade', animationDuration: 460 }} />
+              <Stack.Screen name="my-profile" options={{ animation: 'none' }} />
+              <Stack.Screen name="setup" options={{ animation: 'fade' }} />
+            </Stack>
+          </ProfileProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

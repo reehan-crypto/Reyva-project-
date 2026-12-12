@@ -15,4 +15,4 @@ export * from './languages';
 export * from './matching';
 export * from './nationalities';
 export * from './types';
-export { useMyProfile } from './useMyProfile';
+export { ProfileProvider, useProfile } from './ProfileProvider';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,9 @@ import {
   TabBar,
   type TabKey,
 } from '@/components/kit';
-import { TextButton } from '@/features/auth/parts';
+import { useRouter } from 'expo-router';
+
+import { BackButton, TextButton } from '@/features/auth/parts';
 import {
   backend,
   type DeckProfile,
@@ -30,8 +32,8 @@ import { type SwipeDirection, SwipeCard } from './SwipeCard';
 type Props = {
   /** The signed-in person: decides who appears and which interests are shared. */
   me: UserProfile;
-  /** Signs out (for now from the My profile tab, until the profile screens exist). */
-  onSignOut?: () => void;
+  /** A tab other than Home was tapped. */
+  onTab?: (tab: TabKey) => void;
 };
 
 /**
@@ -39,7 +41,7 @@ type Props = {
  * to like, left (or the cross) to pass, the star to super like. People come from the backend in
  * the order of the matching rules; each swipe is saved.
  */
-export function ProfileScreen({ me, onSignOut }: Props) {
+export function ProfileScreen({ me, onTab }: Props) {
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -90,18 +92,6 @@ export function ProfileScreen({ me, onSignOut }: Props) {
     if (direction) setCommand((c) => ({ direction, n: (c?.n ?? 0) + 1 }));
   };
 
-  const onTab = (tab: TabKey) => {
-    if (tab !== 'profile' || !onSignOut) return;
-    if (Platform.OS === 'web') {
-      onSignOut();
-      return;
-    }
-    Alert.alert('Sign out?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: onSignOut },
-    ]);
-  };
-
   const tabHeight = s(73) + insets.bottom;
   if (!deck) return <ScreenBackground blobs={false} />;
   if (!profile) {
@@ -131,7 +121,6 @@ export function ProfileScreen({ me, onSignOut }: Props) {
       </ScreenBackground>
     );
   }
-  const shared = new Set(me.interests.map((i) => i.toLowerCase()));
   return (
     <ScreenBackground blobs={false}>
       <ScrollView
@@ -170,69 +159,140 @@ export function ProfileScreen({ me, onSignOut }: Props) {
           />
         </View>
 
-        <View style={{ marginTop: s(20) }}>
-          <BioCard bio={profile.bio} tags={profile.bioTags} />
-        </View>
-
-        <Section title="My Interest">
-          {profile.interests.map((i) => (
-            <Chip
-              key={i}
-              label={i}
-              variant={shared.has(i.toLowerCase()) ? 'selected' : 'outline'}
-            />
-          ))}
-        </Section>
-        <Section title="About me">
-          {profile.nationalities.map((n) => (
-            <Chip key={n} label={`${flagOf(n)} ${nationalityName(n)}`} />
-          ))}
-          {profile.aboutMe.map((t) => (
-            <Chip key={t} label={t} />
-          ))}
-        </Section>
-        <Section title="I am looking for">
-          {profile.lookingFor.map((t) => (
-            <Chip key={t} label={t} />
-          ))}
-        </Section>
-        <Section title="Languages">
-          {profile.languages.map((l) => (
-            <Chip
-              key={l}
-              label={languageName(l)}
-              variant={me.languages.includes(l) ? 'selected' : 'outline'}
-            />
-          ))}
-        </Section>
-
-        <Pressable
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.recommend,
-            {
-              marginTop: s(44),
-              marginHorizontal: s(16),
-              height: s(53),
-              borderRadius: s(14),
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <KitText style={[styles.recommendText, { fontSize: s(16), lineHeight: s(24) }]}>
-            Recommend to a friend
-          </KitText>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={{ marginTop: s(8), alignSelf: 'center' }}>
-          <KitText style={[styles.hide, { fontSize: s(12), lineHeight: s(18) }]}>
-            Hide and Report
-          </KitText>
-        </Pressable>
+        <ProfileDetails profile={profile} viewer={me} />
       </ScrollView>
 
       <View style={styles.tabBar}>
         <TabBar active="home" onPress={onTab} />
       </View>
+    </ScreenBackground>
+  );
+}
+
+/**
+ * Everything under the card: Bio card, interests, about me (with nationality), looking for,
+ * languages, and (for other people) Recommend to a friend / Hide and Report. Interests and
+ * languages shared with the viewer are highlighted.
+ */
+export function ProfileDetails({
+  profile,
+  viewer,
+  actions = true,
+}: {
+  profile: UserProfile;
+  viewer?: UserProfile;
+  actions?: boolean;
+}) {
+  const s = useKitScale();
+  const shared = new Set((viewer?.interests ?? []).map((i) => i.toLowerCase()));
+  return (
+    <>
+      <View style={{ marginTop: s(20) }}>
+        <BioCard bio={profile.bio} tags={profile.bioTags} />
+      </View>
+
+      <Section title="My Interest">
+        {profile.interests.map((i) => (
+          <Chip key={i} label={i} variant={shared.has(i.toLowerCase()) ? 'selected' : 'outline'} />
+        ))}
+      </Section>
+      <Section title="About me">
+        {profile.nationalities.map((n) => (
+          <Chip key={n} label={`${flagOf(n)} ${nationalityName(n)}`} />
+        ))}
+        {profile.aboutMe.map((t) => (
+          <Chip key={t} label={t} />
+        ))}
+      </Section>
+      <Section title="I am looking for">
+        {profile.lookingFor.map((t) => (
+          <Chip key={t} label={t} />
+        ))}
+      </Section>
+      <Section title="Languages">
+        {profile.languages.map((l) => (
+          <Chip
+            key={l}
+            label={languageName(l)}
+            variant={!!viewer?.languages.includes(l) ? 'selected' : 'outline'}
+          />
+        ))}
+      </Section>
+
+      {actions ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.recommend,
+              {
+                marginTop: s(44),
+                marginHorizontal: s(16),
+                height: s(53),
+                borderRadius: s(14),
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <KitText style={[styles.recommendText, { fontSize: s(16), lineHeight: s(24) }]}>
+              Recommend to a friend
+            </KitText>
+          </Pressable>
+          <Pressable accessibilityRole="button" style={{ marginTop: s(8), alignSelf: 'center' }}>
+            <KitText style={[styles.hide, { fontSize: s(12), lineHeight: s(18) }]}>
+              Hide and Report
+            </KitText>
+          </Pressable>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** "Preview": your own profile as other people see it. */
+export function ProfilePreview({ me }: { me: UserProfile }) {
+  const s = useKitScale();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const progress = useSharedValue(0);
+  const card: DeckProfile = { ...me, distanceKm: null, sharesLanguage: true };
+  return (
+    <ScreenBackground blobs={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingTop: insets.top + s(20),
+          paddingBottom: insets.bottom + s(40),
+          paddingHorizontal: s(20),
+        }}
+      >
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', gap: s(14), marginBottom: s(20) }}
+        >
+          <BackButton
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/my-profile'))}
+          />
+          <KitText
+            style={[styles.heading, { fontFamily: fonts.bold, fontSize: s(24), lineHeight: s(32) }]}
+          >
+            Preview
+          </KitText>
+        </View>
+        <View style={{ height: s(634) }}>
+          <SwipeCard
+            profile={card}
+            isTop
+            swipeable={false}
+            photoIndex={photoIndex}
+            onPhotoChange={setPhotoIndex}
+            onAction={() => {}}
+            onSwiped={() => {}}
+            progress={progress}
+          />
+        </View>
+        <ProfileDetails profile={me} actions={false} />
+      </ScrollView>
     </ScreenBackground>
   );
 }
