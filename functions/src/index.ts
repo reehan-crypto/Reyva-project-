@@ -2,7 +2,11 @@ import { initializeApp } from 'firebase-admin/app';
 import { getStorage } from 'firebase-admin/storage';
 import * as authV1 from 'firebase-functions/v1/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import {
+  onDocumentCreated,
+  onDocumentDeleted,
+  onDocumentWritten,
+} from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 
 initializeApp();
@@ -32,7 +36,13 @@ export const onSwipe = onDocumentWritten('swipes/{swipeId}', async (event) => {
   const ref = db.doc(`matches/${matchId(from, to)}`);
   await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return;
-    tx.create(ref, { users: [from, to].sort(), createdAt: FieldValue.serverTimestamp() });
+    tx.create(ref, {
+      users: [from, to].sort(),
+      createdAt: FieldValue.serverTimestamp(),
+      lastMessage: null,
+      unread: { [from]: 0, [to]: 0 },
+      seen: {},
+    });
   });
 });
 
@@ -42,10 +52,47 @@ export const onBlock = onDocumentCreated('blocks/{blockId}', async (event) => {
   if (!block) return;
   const { from, to } = block as { from: string; to: string };
   const batch = db.batch();
-  batch.set(db.doc(`users/${from}/hidden/${to}`), { at: FieldValue.serverTimestamp() });
-  batch.set(db.doc(`users/${to}/hidden/${from}`), { at: FieldValue.serverTimestamp() });
+  const hidden = { by: 'block', at: FieldValue.serverTimestamp() };
+  batch.set(db.doc(`users/${from}/hidden/${to}`), hidden);
+  batch.set(db.doc(`users/${to}/hidden/${from}`), hidden);
   await batch.commit();
   await db.recursiveDelete(db.doc(`matches/${matchId(from, to)}`));
+});
+
+/** Unblock: both people can see each other again, unless the other person blocked too. */
+export const onUnblock = onDocumentDeleted('blocks/{blockId}', async (event) => {
+  const block = event.data?.data();
+  if (!block) return;
+  const { from, to } = block as { from: string; to: string };
+  if ((await db.doc(`blocks/${to}_${from}`).get()).exists) return;
+  await Promise.all([
+    db.doc(`users/${from}/hidden/${to}`).delete(),
+    db.doc(`users/${to}/hidden/${from}`).delete(),
+  ]);
+});
+
+/** A new message: keep the Chat list's last message and the other person's unread count. */
+export const onMessage = onDocumentCreated(
+  'matches/{matchId}/messages/{messageId}',
+  async (event) => {
+    const msg = event.data?.data();
+    if (!msg) return;
+    const ref = db.doc(`matches/${event.params.matchId}`);
+    await db.runTransaction(async (tx) => {
+      const match = await tx.get(ref);
+      if (!match.exists) return;
+      const to = (match.data()!.users as string[]).find((u) => u !== msg.from);
+      tx.update(ref, {
+        lastMessage: { from: msg.from, text: msg.text, at: msg.at ?? FieldValue.serverTimestamp() },
+        ...(to ? { [`unread.${to}`]: FieldValue.increment(1) } : {}),
+      });
+    });
+  },
+);
+
+/** Unmatch (or block): the chat's messages go with the match. */
+export const onMatchDeleted = onDocumentDeleted('matches/{matchId}', async (event) => {
+  await db.recursiveDelete(db.collection(`matches/${event.params.matchId}/messages`));
 });
 
 /**

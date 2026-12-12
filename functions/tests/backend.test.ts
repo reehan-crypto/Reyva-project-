@@ -11,6 +11,10 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+
+const now = () => firebase.firestore.FieldValue.serverTimestamp();
 
 const root = resolve(__dirname, '../..');
 let env: RulesTestEnvironment;
@@ -171,27 +175,84 @@ describe('swipes and matches', () => {
 });
 
 describe('chat messages', () => {
+  const asServer = (fn: (f: firebase.firestore.Firestore) => Promise<unknown>) =>
+    env.withSecurityRulesDisabled((ctx) => fn(ctx.firestore()).then(() => undefined));
+  // Each test uses its own pair, so a trigger left over from an earlier test can't touch it.
+  const newMatch = (a = 'alice', b = 'bob') =>
+    asServer((f) =>
+      f.doc(`matches/${a}_${b}`).set({
+        users: [a, b],
+        lastMessage: null,
+        unread: { [a]: 0, [b]: 0 },
+        seen: {},
+      }),
+    );
+  const serverRead = async (path: string) => {
+    let data: firebase.firestore.DocumentData | undefined;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      data = (await ctx.firestore().doc(path).get()).data();
+    });
+    return data;
+  };
+
   it('only the two matched people, text up to 1,000 characters', async () => {
-    await env.withSecurityRulesDisabled((ctx) =>
-      ctx
-        .firestore()
-        .doc('matches/alice_bob')
-        .set({ users: ['alice', 'bob'] }),
+    await newMatch();
+    const msg = (from: string, text: string) => ({ from, text, at: now() });
+    const messages = (uid: string) => db(uid).collection('matches/alice_bob/messages');
+    await assertSucceeds(messages('alice').add(msg('alice', 'Hi!')));
+    await assertFails(messages('carol').add(msg('carol', 'Hi!')));
+    await assertFails(messages('alice').add(msg('bob', 'Hi!')));
+    await assertFails(messages('alice').add(msg('alice', 'x'.repeat(1001))));
+    await assertFails(messages('alice').add({ from: 'alice', text: 'no time' }));
+    await assertFails(messages('carol').get());
+    await assertSucceeds(messages('bob').get());
+  });
+
+  it("a message updates the last message and the other person's unread count", async () => {
+    await newMatch('amy', 'dan');
+    const messages = db('amy').collection('matches/amy_dan/messages');
+    await messages.add({ from: 'amy', text: 'Hey', at: now() });
+    await messages.add({ from: 'amy', text: 'You there?', at: now() });
+    const match = await waitFor(async () => {
+      const m = await serverRead('matches/amy_dan');
+      return m?.unread?.dan === 2 ? m : undefined;
+    });
+    assert.equal(match.lastMessage.text, 'You there?');
+    assert.equal(match.lastMessage.from, 'amy');
+    assert.equal(match.unread.amy, 0);
+  });
+
+  it('each person can clear only their own unread count and mark the chat seen', async () => {
+    await newMatch();
+    await asServer((f) =>
+      f.doc('matches/alice_bob').update({ 'unread.bob': 3, 'unread.alice': 1 }),
     );
-    const msg = (from: string, text: string) => ({ from, text });
-    await assertSucceeds(
-      db('alice').collection('matches/alice_bob/messages').add(msg('alice', 'Hi!')),
+    const bob = db('bob').doc('matches/alice_bob');
+    await assertSucceeds(bob.update({ 'unread.bob': 0, 'seen.bob': now() }));
+    await assertFails(bob.update({ 'unread.alice': 0 }));
+    await assertFails(bob.update({ 'unread.bob': 5 }));
+    await assertFails(bob.update({ users: ['bob', 'carol'] }));
+    await assertFails(db('carol').doc('matches/alice_bob').update({ 'unread.carol': 0 }));
+  });
+
+  it('unmatch deletes the match and its chat for both people', async () => {
+    await newMatch();
+    await asServer((f) => f.doc('matches/alice_bob/messages/m1').set({ from: 'bob', text: 'hi' }));
+    await assertFails(db('carol').doc('matches/alice_bob').delete());
+    await assertSucceeds(db('alice').doc('matches/alice_bob').delete());
+    await waitFor(async () =>
+      (await serverRead('matches/alice_bob/messages/m1')) === undefined ? true : undefined,
     );
-    await assertFails(
-      db('carol').collection('matches/alice_bob/messages').add(msg('carol', 'Hi!')),
-    );
-    await assertFails(db('alice').collection('matches/alice_bob/messages').add(msg('bob', 'Hi!')));
-    await assertFails(
-      db('alice')
-        .collection('matches/alice_bob/messages')
-        .add(msg('alice', 'x'.repeat(1001))),
-    );
-    await assertFails(db('carol').collection('matches/alice_bob/messages').get());
+  });
+});
+
+describe('hide', () => {
+  it('a person can hide someone from themselves only', async () => {
+    const hide = { by: 'hide', at: now() };
+    await assertSucceeds(db('alice').doc('users/alice/hidden/bob').set(hide));
+    await assertFails(db('alice').doc('users/bob/hidden/alice').set(hide));
+    await assertFails(db('alice').doc('users/alice/hidden/carol').set({ by: 'block', at: now() }));
+    await assertFails(db('alice').doc('users/alice/hidden/bob').delete());
   });
 });
 
@@ -215,6 +276,35 @@ describe('blocks and reports', () => {
       return gone ? true : undefined;
     });
     await assertFails(db('alice').doc('users/bob/hidden/alice').get());
+  });
+  it('unblock shows both people again, unless the other person blocked too', async () => {
+    const hiddenFor = async (uid: string, other: string) => {
+      let exists = false;
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        exists = (await ctx.firestore().doc(`users/${uid}/hidden/${other}`).get()).exists;
+      });
+      return exists;
+    };
+    await db('alice').doc('blocks/alice_bob').set({ from: 'alice', to: 'bob', at: now() });
+    await waitFor(async () => ((await hiddenFor('bob', 'alice')) ? true : undefined));
+    assert.deepEqual(
+      (await db('alice').collection('blocks').where('from', '==', 'alice').get()).docs.map(
+        (d) => d.data().to,
+      ),
+      ['bob'],
+    );
+    await assertFails(db('bob').doc('blocks/alice_bob').delete());
+    await assertSucceeds(db('alice').doc('blocks/alice_bob').delete());
+    await waitFor(async () =>
+      !(await hiddenFor('bob', 'alice')) && !(await hiddenFor('alice', 'bob')) ? true : undefined,
+    );
+
+    await db('alice').doc('blocks/alice_bob').set({ from: 'alice', to: 'bob', at: now() });
+    await db('bob').doc('blocks/bob_alice').set({ from: 'bob', to: 'alice', at: now() });
+    await waitFor(async () => ((await hiddenFor('alice', 'bob')) ? true : undefined));
+    await db('alice').doc('blocks/alice_bob').delete();
+    await new Promise((r) => setTimeout(r, 2500));
+    assert.equal(await hiddenFor('alice', 'bob'), true);
   });
   it('reports can be filed but not read', async () => {
     await assertSucceeds(

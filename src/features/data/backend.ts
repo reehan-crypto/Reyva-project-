@@ -1,4 +1,4 @@
-import type { DeckProfile, Match, SwipeAction, UserProfile } from './types';
+import type { ChatMessage, DeckProfile, Match, SwipeAction, UserProfile } from './types';
 
 export type ReportReason =
   'fake' | 'inappropriate-photos' | 'harassment' | 'scam' | 'underage' | 'other';
@@ -22,9 +22,22 @@ export interface Backend {
   loadDeck(me: UserProfile): Promise<DeckProfile[]>;
   /** Saves a like, pass or super like. A like back turns into a match on the server. */
   swipe(from: string, to: string, action: SwipeAction): Promise<void>;
-  /** Live list of the person's matches, newest first. */
+  /** Live list of the person's matches (people they hid left out), newest first. */
   onMatches(uid: string, cb: (matches: Match[]) => void): () => void;
+  /** Live messages of one chat, oldest first. */
+  onMessages(matchId: string, cb: (messages: ChatMessage[]) => void): () => void;
+  sendMessage(matchId: string, from: string, text: string): Promise<void>;
+  /** Clears the person's unread count and marks the chat seen. */
+  markRead(matchId: string, uid: string): Promise<void>;
+  /** Ends the match and deletes its chat for both people. */
+  unmatch(matchId: string): Promise<void>;
+  /** Hides someone from this person only (Home, Matches, Chat). The other person isn't told. */
+  hide(from: string, to: string): Promise<void>;
+  /** Hides both people from each other for good and ends their match. */
   block(from: string, to: string): Promise<void>;
+  unblock(from: string, to: string): Promise<void>;
+  /** People this person blocked, newest first. */
+  blocked(uid: string): Promise<string[]>;
   report(from: string, to: string, reason: ReportReason, details?: string): Promise<void>;
   /**
    * Removes the person's data before their sign-in account is deleted. Firebase does this on the

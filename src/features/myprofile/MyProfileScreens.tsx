@@ -184,9 +184,9 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
           }}
         >
           {row('Match preferences', () => router.push('/my-profile/preferences'))}
-          {/* Notifications arrive with device testing (milestone 6); blocked people with chat (milestone 9). */}
+          {/* Notifications arrive with device testing (milestone 9). */}
           {row('Notifications')}
-          {row('Blocked people')}
+          {row('Blocked people', () => router.push('/my-profile/blocked'))}
           {row('Terms & Conditions', () => router.push('/legal/terms'))}
           {row('Privacy Policy', () => router.push('/legal/privacy'))}
           {row('Sign out', signOut)}

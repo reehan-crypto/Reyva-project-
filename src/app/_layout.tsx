@@ -34,6 +34,13 @@ export default function RootLayout() {
               />
               <Stack.Screen name="home" options={{ animation: 'fade', animationDuration: 460 }} />
               <Stack.Screen name="my-profile" options={{ animation: 'none' }} />
+              {/* Tabs switch without a transition, like the kit's tab bar. */}
+              <Stack.Screen name="matches" options={{ animation: 'none' }} />
+              <Stack.Screen name="chat/index" options={{ animation: 'none' }} />
+              <Stack.Screen
+                name="match/[id]"
+                options={{ animation: 'fade', animationDuration: 460 }}
+              />
               <Stack.Screen name="setup" options={{ animation: 'fade' }} />
             </Stack>
           </ProfileProvider>

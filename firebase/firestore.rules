@@ -35,9 +35,13 @@ service cloud.firestore {
       match /private/{docId} {
         allow read, write: if isMe(uid);
       }
-      // People hidden from this person (blocked either way); written by the server only.
+      // People hidden from this person: blocks either way (written by the server) or "Hide this
+      // profile" (written by the person, who can't touch the server's block entries).
       match /hidden/{otherUid} {
         allow read: if isMe(uid);
+        allow create: if isMe(uid) && otherUid != uid
+          && request.resource.data.keys().hasOnly(['by', 'at'])
+          && request.resource.data.by == 'hide';
       }
     }
 
@@ -51,11 +55,21 @@ service cloud.firestore {
         && request.resource.data.action in ['like', 'pass', 'star'];
     }
 
-    // Matches are created by the onSwipe function only. The two people can read them.
+    // Matches are created by the onSwipe function only. The two people can read them, reset their
+    // own unread count, mark the chat seen, and unmatch (delete it).
     match /matches/{matchId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.users;
+      function inMatch() { return signedIn() && request.auth.uid in resource.data.users; }
+      allow read, delete: if inMatch();
+      allow update: if inMatch()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread', 'seen'])
+        && request.resource.data.unread.diff(resource.data.unread).affectedKeys()
+          .hasOnly([request.auth.uid])
+        && request.resource.data.unread.get(request.auth.uid, 0) == 0
+        && request.resource.data.seen.diff(resource.data.seen).affectedKeys()
+          .hasOnly([request.auth.uid])
+        && request.resource.data.seen.get(request.auth.uid, request.time) == request.time;
 
-      // Chat (milestone 9): only the two matched people, text up to 1,000 characters.
+      // Chat (milestone 8): only the two matched people, text up to 1,000 characters.
       match /messages/{messageId} {
         function member() {
           return signedIn()
@@ -63,7 +77,9 @@ service cloud.firestore {
         }
         allow read: if member();
         allow create: if member()
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
           && request.resource.data.from == request.auth.uid
+          && request.resource.data.at == request.time
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000;
@@ -72,7 +88,7 @@ service cloud.firestore {
 
     // Blocks: `{from}_{to}`; the server hides both people from each other and ends the match.
     match /blocks/{blockId} {
-      allow read: if signedIn() && resource.data.from == request.auth.uid;
+      allow read, delete: if signedIn() && resource.data.from == request.auth.uid;
       allow create: if signedIn()
         && blockId == request.auth.uid + '_' + request.resource.data.to
         && request.resource.data.from == request.auth.uid;

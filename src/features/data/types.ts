@@ -44,8 +44,27 @@ export type SwipeAction = 'like' | 'pass' | 'star';
 /** `swipes/{from}_{to}`; private to `from`. */
 export type Swipe = { from: string; to: string; action: SwipeAction };
 
-/** `matches/{a}_{b}` with the two ids sorted; only the match function creates these. */
-export type Match = { id: string; users: [string, string]; createdAt: number };
+/** The newest message of a chat, kept on the match for the Chat list. */
+export type LastMessage = { from: string; text: string; at: number };
+
+/**
+ * `matches/{a}_{b}` with the two ids sorted; only the match function creates these. The server
+ * keeps `lastMessage` and the unread counts; each person may reset their own count and mark the
+ * chat seen.
+ */
+export type Match = {
+  id: string;
+  users: [string, string];
+  createdAt: number;
+  lastMessage: LastMessage | null;
+  /** Unread messages per person. */
+  unread: Record<string, number>;
+  /** When each person last opened the chat (for "Seen"). */
+  seen: Record<string, number>;
+};
+
+/** `matches/{id}/messages/{messageId}`: only the two matched people read and write. */
+export type ChatMessage = { id: string; from: string; text: string; at: number };
 
 /** A profile ready for the card: the person plus how far away they are. */
 export type DeckProfile = UserProfile & { distanceKm: number | null; sharesLanguage: boolean };
