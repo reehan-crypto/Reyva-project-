@@ -5,7 +5,8 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { fontFiles } from '@/theme';
+import { AuthProvider } from '@/features/auth';
+import { colors, fontFiles } from '@/theme';
 
 export default function RootLayout() {
   // iOS and Android get Poppins embedded at build time (expo-font config plugin);
@@ -16,8 +17,14 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <AuthProvider>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.night } }}
+          >
+            <Stack.Screen name="consent" options={{ presentation: 'modal' }} />
+          </Stack>
+        </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

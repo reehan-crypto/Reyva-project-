@@ -40,3 +40,23 @@ npx eas-cli@latest build --profile development --platform android
 Layouts are written in kit units (the kit frames are 412 × 917) and scaled to the screen width with `useKitScale()`.
 
 During development, `/?stage=0` … `/?stage=5` freezes the intro on one of the kit's frames (logo 1, logo 2, logo 3, app name, animation, splash) for side-by-side checks.
+
+## Sign-in setup (Google, Facebook, phone)
+
+Until these are in place the app runs in **demo sign-in mode**: every button signs in
+instantly and the phone code is `123456`. Once all of them exist, `app.config.ts` switches
+the build to Firebase automatically.
+
+1. **Firebase**: create a project, enable Authentication → Sign-in method → Google,
+   Facebook and Phone. Add an iOS app (`com.reyva.app`) and an Android app
+   (`com.reyva.app`, with the SHA-1/SHA-256 of your signing keys), then put
+   `GoogleService-Info.plist` and `google-services.json` in `firebase/` (not committed).
+2. **Google**: set `GOOGLE_IOS_URL_SCHEME` (REVERSED_CLIENT_ID from the plist) and
+   `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (Web client ID from Firebase → Google provider).
+3. **Facebook**: create a Meta developer app with Facebook Login, add its App ID and secret
+   to the Firebase Facebook provider, and set `FACEBOOK_APP_ID` and `FACEBOOK_CLIENT_TOKEN`.
+4. Build a development build with EAS (`eas build --profile development`); the native
+   sign-in SDKs don't run in Expo Go.
+
+Terms & Conditions and Privacy Policy text in `src/features/auth/legalText.ts` is a
+placeholder until the final wording is supplied.

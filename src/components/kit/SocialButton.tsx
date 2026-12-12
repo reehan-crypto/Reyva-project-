@@ -16,7 +16,15 @@ const LABELS: Record<Provider, string> = {
 };
 
 /** The three sign-in buttons from the kit's sign-in screen. */
-export function SocialButton({ provider, onPress }: { provider: Provider; onPress?: () => void }) {
+export function SocialButton({
+  provider,
+  onPress,
+  disabled = false,
+}: {
+  provider: Provider;
+  onPress?: () => void;
+  disabled?: boolean;
+}) {
   const s = useKitScale();
   const label = LABELS[provider];
   const text = {
@@ -31,12 +39,14 @@ export function SocialButton({ provider, onPress }: { provider: Provider; onPres
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
         style={({ pressed }) => ({
           width: s(295),
           height: s(56),
           borderRadius: s(32),
           backgroundColor: colors.purple,
-          opacity: pressed ? 0.9 : 1,
+          opacity: disabled ? 0.6 : pressed ? 0.9 : 1,
         })}
       >
         <SvgXml
@@ -76,6 +86,8 @@ export function SocialButton({ provider, onPress }: { provider: Provider; onPres
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [
         {
           width: s(357),
@@ -83,7 +95,7 @@ export function SocialButton({ provider, onPress }: { provider: Provider; onPres
           borderRadius: s(24),
           backgroundColor: google ? colors.offWhite : colors.facebook,
           boxShadow: `${s(4)}px ${s(8)}px ${s(24)}px 0px #00000029`,
-          opacity: pressed ? 0.9 : 1,
+          opacity: disabled ? 0.6 : pressed ? 0.9 : 1,
         },
       ]}
     >

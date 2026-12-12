@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { gradients, useKitScale } from '@/theme';
+import { colors, gradients, useKitScale } from '@/theme';
 
 import { GradientView } from './GradientView';
 
@@ -27,7 +27,7 @@ export function ProgressBars({ count, active }: { count: number; active: number 
             height: s(6),
             borderRadius: s(10),
             borderWidth: 1,
-            borderColor: '#FFD700',
+            borderColor: colors.yellow,
           }}
         />
       ))}

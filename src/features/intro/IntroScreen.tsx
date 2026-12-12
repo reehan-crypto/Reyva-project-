@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { CtaButton, GradientText, ScreenBackground } from '@/components/kit';
+import { useAuth } from '@/features/auth';
 import { fonts, gradients, KIT_WIDTH } from '@/theme';
 
 import {
@@ -62,6 +63,7 @@ const PHONE_IMAGES = {
  */
 export function IntroScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { width, height } = useWindowDimensions();
   const k = width / KIT_WIDTH;
   const reduceMotion = useReducedMotion();
@@ -285,7 +287,10 @@ export function IntroScreen() {
           style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 18 * k }}
         />
         <Animated.View style={ctaInnerStyle}>
-          <CtaButton label="Start Matching" onPress={() => router.push('/sign-in')} />
+          <CtaButton
+            label="Start Matching"
+            onPress={() => router.push(user ? '/home' : '/sign-in')}
+          />
         </Animated.View>
       </Animated.View>
     </ScreenBackground>
