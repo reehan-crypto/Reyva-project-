@@ -1,3 +1,5 @@
+import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/types';
+
 import type { Backend } from './backend';
 import { DEMO_LIKES_YOU, DEMO_PEOPLE } from './demoData';
 import { buildDeck, matchId } from './matching';
@@ -12,6 +14,7 @@ const blocks = new Map<string, number>(); // `${from}_${to}` → when
 const hidden = new Set<string>(); // `${from}_${to}`: `to` hidden from `from` only
 const messages = new Map<string, ChatMessage[]>(); // match id → messages
 const matchListeners = new Map<string, Set<(m: Match[]) => void>>();
+const notificationPrefs = new Map<string, NotificationPrefs>();
 const messageListeners = new Map<string, Set<(m: ChatMessage[]) => void>>();
 
 /** Sample people answer the first messages, so the preview's chat feels alive. */
@@ -179,7 +182,15 @@ export const demoBackend: Backend = {
   async report() {
     await wait();
   },
+  async getNotificationPrefs(uid) {
+    return notificationPrefs.get(uid) ?? DEFAULT_PREFS;
+  },
+  async saveNotificationPrefs(uid, prefs) {
+    notificationPrefs.set(uid, prefs);
+  },
+  async savePushToken() {},
   async deleteAccountData(uid) {
+    notificationPrefs.delete(uid);
     profiles.delete(uid);
     for (const key of [...swipes.keys()]) if (key.includes(uid)) swipes.delete(key);
     for (const [id, m] of [...matches]) if (m.users.includes(uid)) endMatch(id);

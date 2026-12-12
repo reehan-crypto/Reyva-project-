@@ -69,8 +69,8 @@ backend (`src/features/data/demoBackend.ts`) with sample people that follows the
   no more than 3 of one nationality in a row). Tests: `npm test`.
 - `firebase/firestore.rules`, `firebase/storage.rules`, `firebase/firestore.indexes.json`.
 - `functions/src/index.ts`: `onSwipe` (a like back becomes a match), `onBlock` (hides both
-  people from each other and ends the match), `onUnblock`, `onMessage` (last message and unread
-  counts for the Chat list) and `onMatchDeleted` (unmatch removes the chat).
+  people from each other and ends the match), `onUnblock`, `onMatchCreated` and `onMessage` (last message,
+  unread counts and push notifications; see `functions/src/push.ts`) and `onMatchDeleted` (unmatch removes the chat).
 - Emulator tests for the rules, the deck query and the functions: `cd functions && npm install && npm test`
   (needs Java). To run the app against the emulators, start them with
   `npx firebase emulators:start` and set `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST` to the computer's
@@ -87,3 +87,7 @@ backend (`src/features/data/demoBackend.ts`) with sample people that follows the
 
 Terms & Conditions and Privacy Policy text in `src/features/auth/legalText.ts` is a
 placeholder until the final wording is supplied.
+
+## Test builds
+
+Steps for TestFlight, Google Play internal testing and push notifications: [docs/TEST-BUILDS.md](docs/TEST-BUILDS.md).

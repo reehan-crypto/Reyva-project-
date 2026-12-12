@@ -1,5 +1,6 @@
 import {
   addDoc,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -16,6 +17,8 @@ import {
   where,
 } from '@react-native-firebase/firestore';
 import { getDownloadURL, getStorage, putFile, ref } from '@react-native-firebase/storage';
+
+import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/types';
 
 import type { Backend } from './backend';
 import { connectEmulatorsIfSet } from './emulator';
@@ -194,6 +197,24 @@ export const firebaseBackend: Backend = {
       query(collection(db(), 'blocks'), where('from', '==', uid), orderBy('at', 'desc')),
     );
     return snap.docs.map((d) => d.data().to as string);
+  },
+
+  async getNotificationPrefs(uid) {
+    const snap = await getDoc(doc(db(), 'users', uid, 'private', 'push'));
+    const data = snap.exists() ? snap.data() : {};
+    return { ...DEFAULT_PREFS, ...(data?.prefs as Partial<NotificationPrefs> | undefined) };
+  },
+
+  async saveNotificationPrefs(uid, prefs) {
+    await setDoc(doc(db(), 'users', uid, 'private', 'push'), { prefs }, { merge: true });
+  },
+
+  async savePushToken(uid, token) {
+    await setDoc(
+      doc(db(), 'users', uid, 'private', 'push'),
+      { tokens: arrayUnion(token) },
+      { merge: true },
+    );
   },
 
   async report(from, to, reason, details) {

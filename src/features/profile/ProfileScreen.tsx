@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 
 import { BackButton, TextButton } from '@/features/auth/parts';
 import { SafetySheet } from '@/features/chat/SafetySheet';
+import { askOnce } from '@/features/notifications/PushRegistration';
 import {
   backend,
   type DeckProfile,
@@ -54,6 +55,11 @@ export function ProfileScreen({ me, onTab }: Props) {
   const [deck, setDeck] = useState<DeckProfile[] | null>(null);
   const [sheet, setSheet] = useState(false);
   const router = useRouter();
+
+  // First visit after setup: the phone asks once whether Reyva may send notifications.
+  useEffect(() => {
+    askOnce(me.uid).catch(() => undefined);
+  }, [me.uid]);
 
   // A new match (a like back, now or while Home is open) shows "It's a Match!".
   const known = useRef<Set<string> | null>(null);

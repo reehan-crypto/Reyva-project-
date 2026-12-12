@@ -1,3 +1,5 @@
+import type { NotificationPrefs } from '@/features/notifications/types';
+
 import type { ChatMessage, DeckProfile, Match, SwipeAction, UserProfile } from './types';
 
 export type ReportReason =
@@ -38,6 +40,11 @@ export interface Backend {
   unblock(from: string, to: string): Promise<void>;
   /** People this person blocked, newest first. */
   blocked(uid: string): Promise<string[]>;
+  /** My profile → Notifications (kept private, with the phone's push token). */
+  getNotificationPrefs(uid: string): Promise<NotificationPrefs>;
+  saveNotificationPrefs(uid: string, prefs: NotificationPrefs): Promise<void>;
+  /** Remembers this phone so the server can send it new-match and message notifications. */
+  savePushToken(uid: string, token: string): Promise<void>;
   report(from: string, to: string, reason: ReportReason, details?: string): Promise<void>;
   /**
    * Removes the person's data before their sign-in account is deleted. Firebase does this on the

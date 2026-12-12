@@ -366,6 +366,80 @@ describe('delete account', () => {
   });
 });
 
+describe('push notifications', () => {
+  const pushesFor = async (uid: string) => {
+    let notes: firebase.firestore.DocumentData[] = [];
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const snap = await ctx.firestore().collection('debugPushes').where('uid', '==', uid).get();
+      notes = snap.docs.map((d) => d.data());
+    });
+    return notes;
+  };
+  const setup = (f: firebase.firestore.Firestore, uid: string, prefs: object) =>
+    Promise.all([
+      f.doc(`users/${uid}`).set(profile(uid, { name: uid.toUpperCase() })),
+      f.doc(`users/${uid}/private/push`).set({ tokens: ['ExponentPushToken[x]'], prefs }),
+    ]);
+
+  it('push tokens and settings are private to their owner', async () => {
+    const mine = db('kim').doc('users/kim/private/push');
+    await assertSucceeds(mine.set({ tokens: ['ExponentPushToken[k]'], prefs: { matches: true } }));
+    await assertFails(db('lee').doc('users/kim/private/push').get());
+    await assertFails(db('kim').collection('debugPushes').get());
+  });
+
+  it('a new match notifies both people, unless one turned match notifications off', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await setup(f, 'nia', {});
+      await setup(f, 'omar', { matches: false });
+      await f.doc('swipes/nia_omar').set({ from: 'nia', to: 'omar', action: 'like' });
+      await f.doc('swipes/omar_nia').set({ from: 'omar', to: 'nia', action: 'like' });
+    });
+    const [note] = await waitFor(async () => {
+      const n = await pushesFor('nia');
+      return n.length ? n : undefined;
+    });
+    assert.equal(note.title, "It's a Match!");
+    assert.equal(note.body, 'You and OMAR liked each other.');
+    assert.equal(note.url, '/match/nia_omar');
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal((await pushesFor('omar')).length, 0);
+  });
+
+  it('a message says who wrote, and shows the text only if the reader turned that on', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await setup(f, 'pia', {});
+      await setup(f, 'raj', { previews: true });
+      await f.doc('matches/pia_raj').set({
+        users: ['pia', 'raj'],
+        lastMessage: null,
+        unread: { pia: 0, raj: 0 },
+        seen: {},
+      });
+    });
+    const messages = db('pia').collection('matches/pia_raj/messages');
+    await messages.add({ from: 'pia', text: 'Snorkelling on Saturday?', at: now() });
+    await db('raj')
+      .collection('matches/pia_raj/messages')
+      .add({ from: 'raj', text: 'Yes!', at: now() });
+    const [toRaj] = await waitFor(async () => {
+      const n = (await pushesFor('raj')).filter((x) => x.kind === 'messages');
+      return n.length ? n : undefined;
+    });
+    assert.deepEqual(
+      { title: toRaj.title, body: toRaj.body, url: toRaj.url },
+      { title: 'PIA', body: 'Snorkelling on Saturday?', url: '/chat/pia_raj' },
+    );
+    const [toPia] = await waitFor(async () => {
+      const n = (await pushesFor('pia')).filter((x) => x.kind === 'messages');
+      return n.length ? n : undefined;
+    });
+    assert.equal(toPia.body, 'Sent you a message');
+  });
+});
+
 describe('photo storage', () => {
   const png = new Uint8Array([137, 80, 78, 71]);
   it('owner uploads images; others cannot upload to their folder', async () => {

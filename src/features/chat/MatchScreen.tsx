@@ -20,9 +20,16 @@ export function MatchScreen({ me, matchId }: { me: UserProfile; matchId: string 
   const item = items?.find((i) => i.match.id === matchId);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
-  const card = (photo: PhotoSource | undefined, rotate: string, left: number, top: number) => (
+  const card = (
+    photo: PhotoSource | undefined,
+    label: string,
+    rotate: string,
+    left: number,
+    top: number,
+  ) => (
     <Image
       source={photoSource(photo)}
+      accessibilityLabel={label}
       contentFit="cover"
       style={{
         position: 'absolute',
@@ -63,8 +70,8 @@ export function MatchScreen({ me, matchId }: { me: UserProfile; matchId: string 
           {item?.other ? `You and ${item.other.name} liked each other.` : ' '}
         </KitText>
         <View style={{ width: s(356), height: s(330), marginTop: s(36) }}>
-          {card(me.photos[0], '-8deg', 18, 20)}
-          {card(item?.other?.photos[0], '8deg', 168, 40)}
+          {card(me.photos[0], 'Your photo', '-8deg', 18, 20)}
+          {card(item?.other?.photos[0], `${item?.other?.name ?? 'Their'}'s photo`, '8deg', 168, 40)}
           <View style={{ position: 'absolute', left: s(153), top: s(208) }} pointerEvents="none">
             <ActionButton action="like" />
           </View>
