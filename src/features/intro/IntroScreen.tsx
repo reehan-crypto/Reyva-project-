@@ -13,7 +13,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { CtaButton, GradientText, ScreenBackground } from '@/components/kit';
+import { GradientText, ScreenBackground, SlideCta } from '@/components/kit';
 import { useAuth } from '@/features/auth';
 import { fonts, gradients, KIT_WIDTH } from '@/theme';
 
@@ -287,9 +287,9 @@ export function IntroScreen() {
           style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 18 * k }}
         />
         <Animated.View style={ctaInnerStyle}>
-          <CtaButton
+          <SlideCta
             label="Start Matching"
-            onPress={() => router.push(user ? '/home' : '/sign-in')}
+            onComplete={() => router.push(user ? '/home' : '/sign-in')}
           />
         </Animated.View>
       </Animated.View>

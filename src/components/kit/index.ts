@@ -8,6 +8,7 @@ export { GradientView } from './GradientView';
 export { KitText } from './KitText';
 export { ProgressBars } from './ProgressBars';
 export { ScreenBackground } from './ScreenBackground';
+export { SlideCta } from './SlideCta';
 export { SocialButton } from './SocialButton';
 export { TabBar } from './TabBar';
 export type { TabKey } from './TabBar';
