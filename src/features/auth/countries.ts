@@ -23,6 +23,7 @@ export const COUNTRIES: Country[] = [
   { iso: 'KR', name: 'South Korea', dial: '+82' },
   { iso: 'KW', name: 'Kuwait', dial: '+965' },
   { iso: 'LK', name: 'Sri Lanka', dial: '+94' },
+  { iso: 'MV', name: 'Maldives', dial: '+960' },
   { iso: 'MX', name: 'Mexico', dial: '+52' },
   { iso: 'MY', name: 'Malaysia', dial: '+60' },
   { iso: 'NG', name: 'Nigeria', dial: '+234' },
@@ -46,15 +47,7 @@ export function flagOf(iso: string) {
   return String.fromCodePoint(...[...iso].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 }
 
-/** Country from the device's region setting, falling back to the United States. */
+/** Default country for the phone number screen: Maldives (Reehan, 2026-12-12). */
 export function defaultCountry(): Country {
-  let region: string | undefined;
-  try {
-    region = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).maximize().region;
-  } catch {
-    region = undefined;
-  }
-  return (
-    COUNTRIES.find((c) => c.iso === region) ?? (COUNTRIES.find((c) => c.iso === 'US') as Country)
-  );
+  return COUNTRIES.find((c) => c.iso === 'MV') as Country;
 }

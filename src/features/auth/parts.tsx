@@ -65,7 +65,7 @@ export function FormScreen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: insets.top + s(12),
+          paddingTop: insets.top + s(72),
           paddingBottom: insets.bottom + s(32),
           paddingHorizontal: s(28),
         }}
@@ -82,7 +82,7 @@ export function FormScreen({
         <KitText
           accessibilityRole="header"
           style={{
-            marginTop: s(48),
+            marginTop: s(64),
             fontFamily: fonts.bold,
             fontSize: s(30),
             lineHeight: s(39),
@@ -157,6 +157,48 @@ export function ErrorText({ children }: { children?: string | null }) {
     >
       {children}
     </KitText>
+  );
+}
+
+/** Full-width labelled action button (brand violet pill, Poppins SemiBold). */
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const s = useKitScale();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        height: s(58),
+        borderRadius: s(18),
+        backgroundColor: colors.violet,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
+        boxShadow: `${s(2)}px ${s(12)}px ${s(42)}px 0px #00000026`,
+      })}
+    >
+      <KitText
+        style={{
+          fontFamily: fonts.semiBold,
+          fontSize: s(16),
+          lineHeight: s(24),
+          color: colors.white,
+        }}
+      >
+        {label}
+      </KitText>
+    </Pressable>
   );
 }
 

@@ -1,14 +1,23 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
+import {
+  FlatList,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { CtaButton, KitText } from '@/components/kit';
 import { colors, fonts, useKitScale } from '@/theme';
 
 import { COUNTRIES, type Country, defaultCountry, flagOf } from './countries';
 import { DEMO_CODE } from './demoService';
-import { ErrorText, FieldShell, FormScreen, TextButton } from './parts';
+import { ErrorText, FieldShell, FormScreen, PrimaryButton, TextButton } from './parts';
 import { auth } from './service';
 import type { PhoneConfirmation } from './types';
 
@@ -27,6 +36,8 @@ export function PhoneNumberScreen() {
   const [number, setNumber] = useState('');
   const [focused, setFocused] = useState(false);
   const [picking, setPicking] = useState(false);
+  const anchor = useRef<React.ComponentRef<typeof Pressable>>(null);
+  const [anchorBox, setAnchorBox] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,26 +61,22 @@ export function PhoneNumberScreen() {
 
   const text = { fontFamily: fonts.medium, fontSize: s(17), color: colors.white };
   return (
-    <FormScreen
-      title="Your number"
-      subtitle="We'll text you a 6-digit code to confirm it's you."
-      footer={
-        <CtaButton
-          label={sending ? 'Sending…' : 'Send Code'}
-          disabled={!valid || sending}
-          onPress={send}
-        />
-      }
-    >
+    <FormScreen title="Your number" subtitle="We'll text you a 6-digit code to confirm it's you.">
       <View style={{ flexDirection: 'row', gap: s(10) }}>
         <Pressable
+          ref={anchor}
           accessibilityRole="button"
           accessibilityLabel={`Country code ${country.name} ${country.dial}`}
-          onPress={() => setPicking(true)}
-          style={{ width: s(112) }}
+          onPress={() =>
+            anchor.current?.measureInWindow((x, y, w, h) => {
+              setAnchorBox({ x, y, w, h });
+              setPicking(true);
+            })
+          }
+          style={{ width: s(128) }}
         >
           <FieldShell>
-            <KitText style={[text, { lineHeight: s(24) }]}>
+            <KitText numberOfLines={1} style={[text, { lineHeight: s(24) }]}>
               {flagOf(country.iso)} {country.dial}
             </KitText>
           </FieldShell>
@@ -96,9 +103,18 @@ export function PhoneNumberScreen() {
         </View>
       </View>
       <ErrorText>{error}</ErrorText>
+      <View style={{ marginTop: s(20) }}>
+        <PrimaryButton
+          label={sending ? 'Sending…' : 'Send Code'}
+          disabled={!valid || sending}
+          onPress={send}
+        />
+      </View>
 
       <CountryPicker
         visible={picking}
+        anchor={anchorBox}
+        selected={country.iso}
         onClose={() => setPicking(false)}
         onPick={(c) => {
           setCountry(c);
@@ -109,73 +125,95 @@ export function PhoneNumberScreen() {
   );
 }
 
+const ROW = 48;
+
+/** Compact, semi-transparent dropdown under the country code field. */
 function CountryPicker({
   visible,
+  anchor,
+  selected,
   onClose,
   onPick,
 }: {
   visible: boolean;
+  anchor: { x: number; y: number; w: number; h: number };
+  selected: string;
   onClose: () => void;
   onPick: (c: Country) => void;
 }) {
   const s = useKitScale();
-  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const panelW = Math.min(s(300), width - anchor.x - s(16));
+  const top = anchor.y + anchor.h + s(8);
+  const maxH = Math.min(s(288), height - top - s(24));
+  const index = Math.max(
+    0,
+    COUNTRIES.findIndex((c) => c.iso === selected),
+  );
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable
-        accessibilityLabel="Close"
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: '#0009' }}
-      />
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View
         style={{
-          maxHeight: '70%',
-          backgroundColor: colors.surface,
-          borderTopLeftRadius: s(24),
-          borderTopRightRadius: s(24),
-          borderColor: colors.border,
+          position: 'absolute',
+          left: anchor.x,
+          top,
+          width: panelW,
+          maxHeight: maxH,
+          borderRadius: s(20),
+          overflow: 'hidden',
           borderWidth: 1,
-          paddingBottom: insets.bottom,
+          borderColor: `${colors.white}1F`,
+          backgroundColor: 'rgba(22, 17, 31, 0.72)',
+          boxShadow: `0px ${s(16)}px ${s(40)}px 0px #00000080`,
         }}
       >
-        <KitText
-          accessibilityRole="header"
-          style={{
-            fontFamily: fonts.semiBold,
-            fontSize: s(18),
-            color: colors.white,
-            padding: s(20),
-            paddingBottom: s(8),
-          }}
-        >
-          Choose your country
-        </KitText>
+        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
         <FlatList
           data={COUNTRIES}
           keyExtractor={(c) => c.iso}
-          renderItem={({ item }) => (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onPick(item)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                minHeight: 48,
-                paddingHorizontal: s(20),
-                backgroundColor: pressed ? colors.border : 'transparent',
-              })}
-            >
-              <KitText style={{ fontSize: s(20), width: s(36) }}>{flagOf(item.iso)}</KitText>
-              <KitText
-                style={{ flex: 1, fontFamily: fonts.medium, fontSize: s(15), color: colors.white }}
+          initialScrollIndex={Math.max(0, index - 2)}
+          getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
+          contentContainerStyle={{ paddingVertical: s(6) }}
+          renderItem={({ item }) => {
+            const active = item.iso === selected;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => onPick(item)}
+                style={({ pressed }) => ({
+                  height: ROW,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginHorizontal: s(6),
+                  paddingHorizontal: s(12),
+                  borderRadius: s(12),
+                  backgroundColor: active
+                    ? `${colors.violet}40`
+                    : pressed
+                      ? `${colors.white}14`
+                      : 'transparent',
+                })}
               >
-                {item.name}
-              </KitText>
-              <KitText style={{ fontFamily: fonts.medium, fontSize: s(15), color: colors.muted }}>
-                {item.dial}
-              </KitText>
-            </Pressable>
-          )}
+                <KitText style={{ fontSize: s(18), width: s(32) }}>{flagOf(item.iso)}</KitText>
+                <KitText
+                  numberOfLines={1}
+                  style={{
+                    flex: 1,
+                    fontFamily: fonts.medium,
+                    fontSize: s(14),
+                    color: colors.white,
+                  }}
+                >
+                  {item.name}
+                </KitText>
+                <KitText style={{ fontFamily: fonts.medium, fontSize: s(14), color: colors.muted }}>
+                  {item.dial}
+                </KitText>
+              </Pressable>
+            );
+          }}
         />
       </View>
     </Modal>
