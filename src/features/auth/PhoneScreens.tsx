@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-import { CtaButton, KitText } from '@/components/kit';
+import { KitText } from '@/components/kit';
 import { colors, fonts, useKitScale } from '@/theme';
 
 import { COUNTRIES, type Country, defaultCountry, flagOf } from './countries';
@@ -342,11 +342,13 @@ export function PhoneCodeScreen() {
       }
       footer={
         <>
-          <CtaButton
-            label={verifying ? 'Checking…' : 'Verify'}
-            disabled={code.length !== CODE_LENGTH || verifying}
-            onPress={() => verify(code)}
-          />
+          <View style={{ alignSelf: 'stretch' }}>
+            <PrimaryButton
+              label={verifying ? 'Checking…' : 'Verify Code'}
+              disabled={code.length !== CODE_LENGTH || verifying}
+              onPress={() => verify(code)}
+            />
+          </View>
           <TextButton
             label={wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
             disabled={wait > 0}
