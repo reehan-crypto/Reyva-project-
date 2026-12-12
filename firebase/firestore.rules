@@ -55,7 +55,7 @@ service cloud.firestore {
     match /matches/{matchId} {
       allow read: if signedIn() && request.auth.uid in resource.data.users;
 
-      // Chat (milestone 9): only the two matched people, text up to 1,000 characters.
+      // Chat (milestone 8): only the two matched people, text up to 1,000 characters.
       match /messages/{messageId} {
         function member() {
           return signedIn()
