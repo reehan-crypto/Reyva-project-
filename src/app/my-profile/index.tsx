@@ -1,15 +1,8 @@
-import { useRouter } from 'expo-router';
-
+import { useTabNav } from '@/features/chat';
 import { MyProfileScreen } from '@/features/myprofile';
 import { ProfileGate } from '@/features/setup';
 
 export default function MyProfile() {
-  const router = useRouter();
-  return (
-    <ProfileGate>
-      {(me) => (
-        <MyProfileScreen me={me} onTab={(tab) => tab === 'home' && router.replace('/home')} />
-      )}
-    </ProfileGate>
-  );
+  const onTab = useTabNav();
+  return <ProfileGate>{(me) => <MyProfileScreen me={me} onTab={onTab} />}</ProfileGate>;
 }

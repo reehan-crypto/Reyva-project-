@@ -68,14 +68,18 @@ backend (`src/features/data/demoBackend.ts`) with sample people that follows the
   age range and distance both ways, nationality preference both ways, shared languages first,
   no more than 3 of one nationality in a row). Tests: `npm test`.
 - `firebase/firestore.rules`, `firebase/storage.rules`, `firebase/firestore.indexes.json`.
-- `functions/src/index.ts`: `onSwipe` (a like back becomes a match) and `onBlock` (hides both
-  people from each other and ends the match).
-- Emulator tests for the rules, the deck query and both functions: `cd functions && npm install && npm test`
+- `functions/src/index.ts`: `onSwipe` (a like back becomes a match), `onBlock` (hides both
+  people from each other and ends the match), `onUnblock`, `onMessage` (last message and unread
+  counts for the Chat list) and `onMatchDeleted` (unmatch removes the chat).
+- Emulator tests for the rules, the deck query and the functions: `cd functions && npm install && npm test`
   (needs Java). To run the app against the emulators, start them with
   `npx firebase emulators:start` and set `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST` to the computer's
   address.
 - `functions/src/index.ts` also has `onUserDeleted`: deleting an account (My profile → Delete
   account) removes the profile, birthday, photos, swipes, matches with their messages and blocks.
+- Match and chat (`src/features/chat`): "It's a Match!", the Matches and Chat tabs, live
+  conversations, Hide and Report (hide, unmatch, block, report) and My profile → Blocked people.
+  In the web preview, sample people who like you back also answer your first messages.
 - Profile setup (`src/features/setup`) is mandatory: Home and the other tabs redirect to it until
   the profile is complete, and it resumes at the first unanswered step.
 - Going live: the project must be on the Blaze (pay as you go) plan, which Cloud Storage and

@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -11,6 +12,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
 } from '@react-native-firebase/firestore';
 import { getDownloadURL, getStorage, putFile, ref } from '@react-native-firebase/storage';
@@ -18,7 +20,7 @@ import { getDownloadURL, getStorage, putFile, ref } from '@react-native-firebase
 import type { Backend } from './backend';
 import { connectEmulatorsIfSet } from './emulator';
 import { buildDeck, gendersFor } from './matching';
-import type { Match, UserProfile } from './types';
+import type { ChatMessage, Match, UserProfile } from './types';
 
 connectEmulatorsIfSet();
 
@@ -27,6 +29,24 @@ const db = () => getFirestore();
 const CANDIDATES = 300;
 /** Firestore allows at most 30 combinations of `in` and `array-contains-any` values. */
 const MAX_DISJUNCTIONS = 30;
+/** How many recent messages a chat loads. */
+const MESSAGES = 300;
+
+type Timestamp = { toMillis?: () => number } | null | undefined;
+const millis = (t: Timestamp) => t?.toMillis?.() ?? Date.now();
+
+function toMatch(id: string, data: Record<string, unknown>): Match {
+  const last = data.lastMessage as { from: string; text: string; at: Timestamp } | undefined;
+  const seen = (data.seen ?? {}) as Record<string, Timestamp>;
+  return {
+    id,
+    users: data.users as [string, string],
+    createdAt: millis(data.createdAt as Timestamp),
+    lastMessage: last ? { from: last.from, text: last.text, at: millis(last.at) } : null,
+    unread: (data.unread ?? {}) as Record<string, number>,
+    seen: Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, millis(v)])),
+  };
+}
 
 /** Firebase: Firestore for data, Storage for photos; matches are made by the `onSwipe` function. */
 export const firebaseBackend: Backend = {
@@ -84,27 +104,96 @@ export const firebaseBackend: Backend = {
   },
 
   onMatches(uid, cb) {
+    // Matches, minus people this person hid or blocked (kept in users/{uid}/hidden).
+    let matches: Match[] = [];
+    let hidden = new Set<string>();
+    let ready = { matches: false, hidden: false };
+    const emit = () =>
+      ready.matches &&
+      ready.hidden &&
+      cb(matches.filter((m) => !m.users.some((u) => u !== uid && hidden.has(u))));
     const q = query(
       collection(db(), 'matches'),
       where('users', 'array-contains', uid),
       orderBy('createdAt', 'desc'),
     );
+    const stopMatches = onSnapshot(q, (snap) => {
+      matches = snap.docs.map((d) => toMatch(d.id, d.data()));
+      ready = { ...ready, matches: true };
+      emit();
+    });
+    const stopHidden = onSnapshot(collection(db(), 'users', uid, 'hidden'), (snap) => {
+      hidden = new Set(snap.docs.map((d) => d.id));
+      ready = { ...ready, hidden: true };
+      emit();
+    });
+    return () => {
+      stopMatches();
+      stopHidden();
+    };
+  },
+
+  onMessages(matchId, cb) {
+    const q = query(
+      collection(db(), 'matches', matchId, 'messages'),
+      orderBy('at', 'desc'),
+      limit(MESSAGES),
+    );
     return onSnapshot(q, (snap) =>
       cb(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            users: data.users as [string, string],
-            createdAt: data.createdAt?.toMillis?.() ?? Date.now(),
-          } satisfies Match;
-        }),
+        snap.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              from: data.from as string,
+              text: data.text as string,
+              at: millis(data.at as Timestamp),
+            } satisfies ChatMessage;
+          })
+          .reverse(),
       ),
     );
   },
 
+  async sendMessage(matchId, from, text) {
+    await addDoc(collection(db(), 'matches', matchId, 'messages'), {
+      from,
+      text,
+      at: serverTimestamp(),
+    });
+  },
+
+  async markRead(matchId, uid) {
+    await updateDoc(doc(db(), 'matches', matchId), {
+      [`unread.${uid}`]: 0,
+      [`seen.${uid}`]: serverTimestamp(),
+    });
+  },
+
+  async unmatch(matchId) {
+    // The onMatchDeleted function removes the messages.
+    await deleteDoc(doc(db(), 'matches', matchId));
+  },
+
+  async hide(from, to) {
+    await setDoc(doc(db(), 'users', from, 'hidden', to), { by: 'hide', at: serverTimestamp() });
+  },
+
   async block(from, to) {
     await setDoc(doc(db(), 'blocks', `${from}_${to}`), { from, to, at: serverTimestamp() });
+  },
+
+  async unblock(from, to) {
+    // The onUnblock function shows both people to each other again.
+    await deleteDoc(doc(db(), 'blocks', `${from}_${to}`));
+  },
+
+  async blocked(uid) {
+    const snap = await getDocs(
+      query(collection(db(), 'blocks'), where('from', '==', uid), orderBy('at', 'desc')),
+    );
+    return snap.docs.map((d) => d.data().to as string);
   },
 
   async report(from, to, reason, details) {

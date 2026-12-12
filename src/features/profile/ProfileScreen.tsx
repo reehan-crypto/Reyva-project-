@@ -16,6 +16,7 @@ import {
 import { useRouter } from 'expo-router';
 
 import { BackButton, TextButton } from '@/features/auth/parts';
+import { SafetySheet } from '@/features/chat/SafetySheet';
 import {
   backend,
   type DeckProfile,
@@ -51,6 +52,23 @@ export function ProfileScreen({ me, onTab }: Props) {
   const progress = useSharedValue(0);
 
   const [deck, setDeck] = useState<DeckProfile[] | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const router = useRouter();
+
+  // A new match (a like back, now or while Home is open) shows "It's a Match!".
+  const known = useRef<Set<string> | null>(null);
+  useEffect(
+    () =>
+      backend.onMatches(me.uid, (matches) => {
+        const ids = new Set(matches.map((m) => m.id));
+        const before = known.current;
+        known.current = ids;
+        if (!before) return;
+        const fresh = matches.find((m) => !before.has(m.id) && !m.lastMessage);
+        if (fresh) router.push(`/match/${fresh.id}`);
+      }),
+    [me.uid, router],
+  );
 
   const load = useCallback(() => {
     backend
@@ -73,6 +91,15 @@ export function ProfileScreen({ me, onTab }: Props) {
       direction === 'right' ? 'like' : direction === 'left' ? 'pass' : 'star';
     // Saved in the background; a like back turns into a match on the server.
     backend.swipe(me.uid, profile.uid, action).catch(() => undefined);
+    progress.set(0);
+    setPhotoIndex(0);
+    setCommand(undefined);
+    setIndex((i) => i + 1);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  /** Hidden, blocked or reported from Hide and Report: move on without saving a swipe. */
+  const skip = () => {
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
@@ -159,12 +186,22 @@ export function ProfileScreen({ me, onTab }: Props) {
           />
         </View>
 
-        <ProfileDetails profile={profile} viewer={me} />
+        <ProfileDetails profile={profile} viewer={me} onHideReport={() => setSheet(true)} />
       </ScrollView>
 
       <View style={styles.tabBar}>
         <TabBar active="home" onPress={onTab} />
       </View>
+      <SafetySheet
+        me={me}
+        person={profile}
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        onDone={() => {
+          setSheet(false);
+          skip();
+        }}
+      />
     </ScreenBackground>
   );
 }
@@ -178,10 +215,13 @@ export function ProfileDetails({
   profile,
   viewer,
   actions = true,
+  onHideReport,
 }: {
   profile: UserProfile;
   viewer?: UserProfile;
   actions?: boolean;
+  /** Opens the Hide and Report sheet. */
+  onHideReport?: () => void;
 }) {
   const s = useKitScale();
   const shared = new Set((viewer?.interests ?? []).map((i) => i.toLowerCase()));
@@ -238,7 +278,12 @@ export function ProfileDetails({
               Recommend to a friend
             </KitText>
           </Pressable>
-          <Pressable accessibilityRole="button" style={{ marginTop: s(8), alignSelf: 'center' }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onHideReport}
+            hitSlop={8}
+            style={{ marginTop: s(8), alignSelf: 'center' }}
+          >
             <KitText style={[styles.hide, { fontSize: s(12), lineHeight: s(18) }]}>
               Hide and Report
             </KitText>
