@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@react-native-masked-view/masked-view": "0.3.2",
     "expo": "~58.1.3",
     "expo-blur": "~58.0.6",
     "expo-constants": "~58.0.16",
@@ -43,7 +42,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "preview:web": "node scripts/build-web-preview.mjs"
   },
   "private": true
 }

@@ -25,7 +25,14 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "web": false
+          }
+        }
+      ],
       [
         "expo-font",
         {
@@ -41,9 +48,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#721CAA",
+          "backgroundColor": "#08060E",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 68
         }
       ],
       "expo-image"
