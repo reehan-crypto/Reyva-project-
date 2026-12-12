@@ -177,6 +177,8 @@ export function SwipeCard({
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={120}
+            accessible
+            accessibilityLabel={`${profile.name}, photo ${photoIndex + 1} of ${photos.length}`}
             accessibilityIgnoresInvertColors
           />
           <GradientView

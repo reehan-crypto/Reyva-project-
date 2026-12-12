@@ -19,10 +19,16 @@ const firebaseReady = fs.existsSync(androidFile) && fs.existsSync(iosFile);
 const googleScheme = process.env.GOOGLE_IOS_URL_SCHEME;
 const fbAppId = process.env.FACEBOOK_APP_ID;
 const fbToken = process.env.FACEBOOK_CLIENT_TOKEN;
+/** From `eas init` (Expo account). Needed for builds and for push notification tokens. */
+const easProjectId = process.env.EAS_PROJECT_ID;
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const plugins = [...(config.plugins ?? [])].filter((p) => p !== 'expo-build-properties');
-  const extra = { ...config.extra, authMode: 'demo' as 'demo' | 'firebase' };
+  const extra = {
+    ...config.extra,
+    authMode: 'demo' as 'demo' | 'firebase',
+    ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+  };
 
   if (firebaseReady) {
     plugins.push('@react-native-firebase/app', '@react-native-firebase/auth', [
@@ -55,6 +61,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     slug: config.slug ?? 'reyva',
     ios: {
       ...config.ios,
+      // Reyva only uses standard HTTPS, so App Store Connect needn't ask about encryption.
+      infoPlist: { ...config.ios?.infoPlist, ITSAppUsesNonExemptEncryption: false },
       ...(firebaseReady ? { googleServicesFile: './firebase/GoogleService-Info.plist' } : {}),
     },
     android: {

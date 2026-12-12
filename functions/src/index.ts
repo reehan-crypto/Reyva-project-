@@ -9,6 +9,8 @@ import {
 } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 
+import { matchNote, messageNote, notify } from './push';
+
 initializeApp();
 setGlobalOptions({ maxInstances: 10 });
 const db = getFirestore();
@@ -71,22 +73,45 @@ export const onUnblock = onDocumentDeleted('blocks/{blockId}', async (event) => 
   ]);
 });
 
+const nameOf = async (uid: string) =>
+  ((await db.doc(`users/${uid}`).get()).data()?.name as string | undefined) ?? 'Someone';
+
+/** A new match: both people hear about it (if they want new-match notifications). */
+export const onMatchCreated = onDocumentCreated('matches/{matchId}', async (event) => {
+  const users = event.data?.data()?.users as [string, string] | undefined;
+  if (!users) return;
+  const [a, b] = users;
+  const [nameA, nameB] = await Promise.all([nameOf(a), nameOf(b)]);
+  const id = event.params.matchId;
+  await Promise.all([
+    notify(a, 'matches', () => matchNote(id, nameB)),
+    notify(b, 'matches', () => matchNote(id, nameA)),
+  ]);
+});
+
 /** A new message: keep the Chat list's last message and the other person's unread count. */
 export const onMessage = onDocumentCreated(
   'matches/{matchId}/messages/{messageId}',
   async (event) => {
     const msg = event.data?.data();
     if (!msg) return;
-    const ref = db.doc(`matches/${event.params.matchId}`);
-    await db.runTransaction(async (tx) => {
+    const matchId = event.params.matchId;
+    const ref = db.doc(`matches/${matchId}`);
+    const to = await db.runTransaction(async (tx) => {
       const match = await tx.get(ref);
-      if (!match.exists) return;
-      const to = (match.data()!.users as string[]).find((u) => u !== msg.from);
+      if (!match.exists) return undefined;
+      const other = (match.data()!.users as string[]).find((u) => u !== msg.from);
       tx.update(ref, {
         lastMessage: { from: msg.from, text: msg.text, at: msg.at ?? FieldValue.serverTimestamp() },
-        ...(to ? { [`unread.${to}`]: FieldValue.increment(1) } : {}),
+        ...(other ? { [`unread.${other}`]: FieldValue.increment(1) } : {}),
       });
+      return other;
     });
+    if (!to) return;
+    const fromName = await nameOf(msg.from as string);
+    await notify(to, 'messages', (prefs) =>
+      messageNote(matchId, fromName, msg.text as string, prefs.previews),
+    );
   },
 );
 

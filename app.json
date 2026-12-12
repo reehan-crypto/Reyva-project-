@@ -67,6 +67,15 @@
         {
           "locationWhenInUsePermission": "Reyva uses your location to show people nearby. Others only see how far away you are."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#FF2B9D",
+          "defaultChannel": "default",
+          "enableBackgroundRemoteNotifications": false
+        }
       ]
     ],
     "experiments": {
