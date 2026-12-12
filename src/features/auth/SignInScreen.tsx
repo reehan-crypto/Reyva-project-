@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -81,9 +83,17 @@ export function SignInScreen() {
   const logoBottom = 263;
   const taglineTop = logoBottom + Math.max(0, googleTop - logoBottom - TAGLINE.height) * 0.47;
 
-  const start = async (provider: Provider) => {
+  // Demo mode (preview, or builds before Firebase is set up): say what the real app does
+  // here instead of opening Google's or Facebook's own sign-in.
+  const [demoAsk, setDemoAsk] = useState<'google' | 'facebook' | null>(null);
+
+  const start = async (provider: Provider, demoConfirmed = false) => {
     if (provider === 'phone') {
       router.push('/phone');
+      return;
+    }
+    if (auth.mode === 'demo' && !demoConfirmed) {
+      setDemoAsk(provider);
       return;
     }
     setBusy(provider);
@@ -264,7 +274,81 @@ export function SignInScreen() {
           of Reyva.
         </KitText>
       </Animated.View>
+      <DemoProviderNotice
+        provider={demoAsk}
+        onCancel={() => setDemoAsk(null)}
+        onContinue={() => {
+          const p = demoAsk;
+          setDemoAsk(null);
+          if (p) start(p, true);
+        }}
+      />
     </ScreenBackground>
+  );
+}
+
+const PROVIDER_NAME = { google: 'Google', facebook: 'Facebook' } as const;
+
+function DemoProviderNotice({
+  provider,
+  onCancel,
+  onContinue,
+}: {
+  provider: 'google' | 'facebook' | null;
+  onCancel: () => void;
+  onContinue: () => void;
+}) {
+  const s = useKitScale();
+  const name = provider ? PROVIDER_NAME[provider] : '';
+  return (
+    <Modal visible={provider !== null} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.scrim}>
+        <View
+          style={{
+            width: s(340),
+            borderRadius: s(24),
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+            padding: s(24),
+            gap: s(12),
+          }}
+        >
+          <KitText
+            accessibilityRole="header"
+            style={{ fontFamily: fonts.semiBold, fontSize: s(18), color: colors.white }}
+          >
+            Preview: {name} sign-in
+          </KitText>
+          <KitText
+            style={{
+              fontFamily: fonts.regular,
+              fontSize: s(14),
+              lineHeight: s(21),
+              color: colors.muted,
+            }}
+          >
+            {`In the app, ${name}'s own sign-in screen opens here, where people pick an existing ${name} account or create a new one. This preview can't open it, so it signs you in as a demo user.`}
+          </KitText>
+          <View
+            style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: s(8), marginTop: s(4) }}
+          >
+            <Pressable accessibilityRole="button" onPress={onCancel} style={styles.dialogButton}>
+              <KitText style={{ fontFamily: fonts.medium, fontSize: s(15), color: colors.muted }}>
+                Cancel
+              </KitText>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={onContinue} style={styles.dialogButton}>
+              <KitText
+                style={{ fontFamily: fonts.semiBold, fontSize: s(15), color: colors.violet }}
+              >
+                Continue as demo user
+              </KitText>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -279,6 +363,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   link: { textDecorationLine: 'underline' },
+  scrim: { flex: 1, backgroundColor: '#000A', alignItems: 'center', justifyContent: 'center' },
+  dialogButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
 });
 
 /** Fade in (and rise by dy, or grow from scale) over [from, to] of the entrance. */
