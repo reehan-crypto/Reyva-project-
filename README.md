@@ -28,6 +28,7 @@ npx eas-cli@latest build --profile development --platform android
 ## Structure
 
 - `src/app/` routes (Expo Router); every file is a screen
+- `src/features/` screen implementations (e.g. `intro/` for the logo animation and splash)
 - `src/theme/` colours, gradients, type and scaling taken from the UI kit (Figma, read-only)
 - `src/components/kit/` shared kit parts: screen background, Start Matching button, sign-in buttons, chips, profile action buttons, photo progress bars, Bio card, tab bar
 - `src/app/dev/` development-only preview screens that place kit parts at the kit's own coordinates, for side-by-side checks (`/dev/splash-parts`, `/dev/signin-parts`, `/dev/profile-parts`)
@@ -37,3 +38,5 @@ npx eas-cli@latest build --profile development --platform android
 - `assets/fonts/` Poppins, named by PostScript name so one family name works on iOS and Android
 
 Layouts are written in kit units (the kit frames are 412 × 917) and scaled to the screen width with `useKitScale()`.
+
+During development, `/?stage=0` … `/?stage=5` freezes the intro on one of the kit's frames (logo 1, logo 2, logo 3, app name, animation, splash) for side-by-side checks.

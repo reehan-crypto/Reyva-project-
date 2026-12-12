@@ -26,6 +26,15 @@ export const gradients = {
       { color: '#9F77FF', at: 1.0484 },
     ],
   },
+  // "Dating app" name in the intro (Figma: to-right, via 50%).
+  appName: {
+    angle: 90,
+    stops: [
+      { color: '#FF6DFF', at: 0 },
+      { color: '#FFE766BD', at: 0.5 },
+      { color: '#B698FF', at: 1 },
+    ],
+  },
   actionTray: {
     angle: 96.18487222287624,
     stops: [

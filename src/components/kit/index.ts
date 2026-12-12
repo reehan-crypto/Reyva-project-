@@ -3,6 +3,7 @@ export type { ProfileAction } from './ActionButtons';
 export { BioCard } from './BioCard';
 export { Chip, ChipGroup } from './Chip';
 export { CtaButton } from './CtaButton';
+export { GradientText } from './GradientText';
 export { GradientView } from './GradientView';
 export { KitText } from './KitText';
 export { ProgressBars } from './ProgressBars';
