@@ -5,10 +5,10 @@ export type KitGradient = { angle: number; stops: GradientStop[] };
 
 export const gradients = {
   screen: {
-    angle: 158.17634466846235,
+    angle: 180,
     stops: [
-      { color: '#6537D4', at: 0.088739 },
-      { color: '#800080', at: 1.1017 },
+      { color: '#08060E', at: 0 },
+      { color: '#08060E', at: 1 },
     ],
   },
   bioCard: {
@@ -19,20 +19,20 @@ export const gradients = {
     ],
   },
   tagline: {
-    angle: 101.40655250234789,
+    angle: 100,
     stops: [
-      { color: '#FF23FF', at: 0.11556 },
-      { color: '#FFEC84', at: 0.45227 },
-      { color: '#9F77FF', at: 1.0484 },
+      { color: '#8B2CFF', at: 0 },
+      { color: '#D52CDC', at: 0.52 },
+      { color: '#FF2B9D', at: 1 },
     ],
   },
   // "Dating app" name in the intro (Figma: to-right, via 50%).
   appName: {
-    angle: 90,
+    angle: 100,
     stops: [
-      { color: '#FF6DFF', at: 0 },
-      { color: '#FFE766BD', at: 0.5 },
-      { color: '#B698FF', at: 1 },
+      { color: '#8B2CFF', at: 0 },
+      { color: '#D52CDC', at: 0.52 },
+      { color: '#FF2B9D', at: 1 },
     ],
   },
   actionTray: {

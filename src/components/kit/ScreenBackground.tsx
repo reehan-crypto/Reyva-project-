@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
@@ -7,7 +8,7 @@ import { gradients, useKitScale } from '@/theme';
 import { GradientView } from './GradientView';
 
 /**
- * The kit's purple screen background: diagonal violet-to-purple gradient with the two
+ * Screen background: the kit's layout (night colour from the Reyva brand, brand glows) with the two
  * soft blobs (top-left and bottom-right). Used by the intro, splash and sign-in screens.
  */
 type BlobStyle = StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>;
@@ -23,6 +24,36 @@ export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle }: Pr
   const s = useKitScale();
   return (
     <GradientView gradient={gradients.screen} style={styles.fill}>
+      {/* Reyva brand glows on the night background: violet bottom-left, pink bottom-right,
+          faint magenta top-right. Drawn in kit units and stretched to the screen. */}
+      <Svg
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        width="100%"
+        height="100%"
+        viewBox="0 0 412 917"
+        preserveAspectRatio="none"
+      >
+        <Defs>
+          {GLOWS.map((g) => (
+            <RadialGradient
+              key={g.id}
+              id={g.id}
+              cx={g.cx}
+              cy={g.cy}
+              r={g.r}
+              gradientUnits="userSpaceOnUse"
+            >
+              <Stop offset="0" stopColor={g.color} stopOpacity={g.opacity} />
+              <Stop offset="0.5" stopColor={g.color} stopOpacity={g.opacity * 0.4} />
+              <Stop offset="1" stopColor={g.color} stopOpacity="0" />
+            </RadialGradient>
+          ))}
+        </Defs>
+        {GLOWS.map((g) => (
+          <Rect key={g.id} x="0" y="0" width="412" height="917" fill={`url(#${g.id})`} />
+        ))}
+      </Svg>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {/* Top blob: 328 × 240 shape rotated 166.5°, its shadow padding is 30 on each side. */}
         <Animated.View style={[StyleSheet.absoluteFill, topBlobStyle]}>
@@ -77,6 +108,12 @@ export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle }: Pr
     </GradientView>
   );
 }
+
+const GLOWS = [
+  { id: 'glowViolet', cx: 40, cy: 800, r: 330, color: '#8B2CFF', opacity: 0.55 },
+  { id: 'glowPink', cx: 390, cy: 880, r: 300, color: '#FF2B9D', opacity: 0.45 },
+  { id: 'glowMagenta', cx: 360, cy: 40, r: 260, color: '#D52CDC', opacity: 0.2 },
+];
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' },

@@ -12,20 +12,19 @@ export const SPRING_SLOW = { mass: 1, stiffness: 100, damping: 30 }; // ~1.12 s 
 export const topBlob = { dx: [-133, 40, 0, 0, 0, 0], dy: [-101, 45, 0, 0, 0, 0] };
 export const bottomBlob = { dx: [60, -47, 0, 0, 0, 0], dy: [94, -69, 0, 0, 0, 0] };
 
-// Logo mark (the Reyva app icon takes the place of the kit's yellow mark).
-export const MARK_SIZE = 68;
-export const MARK_GAP = 19; // mark → name text in the "app name" frame
-export const mark = {
-  rotate: [0, 43.16, 0, 0, 0, 0],
-  scale: [1, 44.545 / 30.909, 1, 1, 1, 1], // logo 2: blocks grow from 30.909 to 44.545
-  topAnimated: 159, // top of the mark in the animation and splash frames
+// Reyva logo (original brand file, 900 × 278). The intro starts with its "r" alone,
+// then the rest of the wordmark ("eyva") unfolds from it (Reehan, 2026-12-12).
+export const LOGO_SRC_W = 900;
+export const LOGO_SRC_H = 278;
+export const LOGO_WIDTH = 220;
+export const LOGO_HEIGHT = (LOGO_WIDTH * LOGO_SRC_H) / LOGO_SRC_W;
+export const LOGO_R_CENTER = (75 / LOGO_SRC_W) * LOGO_WIDTH; // centre of the "r"
+export const LOGO_REST_LEFT = (140 / LOGO_SRC_W) * LOGO_WIDTH; // where "eyva" starts
+export const logo = {
+  scale: [1, 44.545 / 30.909, 1, 1, 1, 1], // kit's logo 2 grow step, no rotation
+  reveal: [0, 0, 0, 1, 1, 1], // share of "eyva" shown
+  centerYAnimated: 159 + (315 - 159) / 2, // centre of the kit's mark + name block on the splash
 };
-
-// App name text: Poppins Medium 31, 47 tall.
-export const NAME_FONT_SIZE = 31;
-export const NAME_HEIGHT = 47;
-export const NAME_TOP_CENTERED = 435; // in the "app name" frame (centred group)
-export const NAME_TOP = 268; // animation and splash frames
 
 // Tagline (Poppins SemiBold 30, gradient), revealed from the centre on the splash.
 export const tagline = { top: 414, width: 273, height: 90, fontSize: 30 };

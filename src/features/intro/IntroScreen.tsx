@@ -13,20 +13,18 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { CtaButton, GradientText, KitText, ScreenBackground } from '@/components/kit';
-import { colors, fonts, gradients, KIT_WIDTH } from '@/theme';
+import { CtaButton, GradientText, ScreenBackground } from '@/components/kit';
+import { fonts, gradients, KIT_WIDTH } from '@/theme';
 
 import {
   bottomBlob,
   cta,
   ICONS_ORIGIN,
-  MARK_GAP,
-  MARK_SIZE,
-  mark,
-  NAME_FONT_SIZE,
-  NAME_HEIGHT,
-  NAME_TOP,
-  NAME_TOP_CENTERED,
+  LOGO_HEIGHT,
+  LOGO_R_CENTER,
+  LOGO_REST_LEFT,
+  LOGO_WIDTH,
+  logo,
   phones,
   SPRING_FAST,
   SPRING_SLOW,
@@ -35,8 +33,6 @@ import {
   topBlob,
 } from './poses';
 
-// Width of "Reyva" in Poppins Medium 31 (measured), used to centre the logo + name group.
-const NAME_WIDTH = 95.64;
 const KIT_CENTER_Y = 917 / 2;
 const CTA_PAD = 50;
 
@@ -109,54 +105,36 @@ export function IntroScreen() {
     ],
   }));
 
-  const groupLeft = KIT_WIDTH / 2 - (MARK_SIZE + MARK_GAP + NAME_WIDTH) / 2;
-  const markCenterX = [206, 206, 206, groupLeft + MARK_SIZE / 2, 206, 206];
-  const markCenterY = [
-    centered(459),
-    centered(459),
-    centered(459),
-    centered(459),
-    (mark.topAnimated + MARK_SIZE / 2) * k,
-    (mark.topAnimated + MARK_SIZE / 2) * k,
+  // Logo: the "r" sits centred on its own, grows and settles (kit logo 1 → 3), then the
+  // rest of the wordmark unfolds to its right while the whole logo recentres (app name),
+  // and the logo moves up to the splash position.
+  const logoLeft = [
+    206 - LOGO_R_CENTER,
+    206 - LOGO_R_CENTER,
+    206 - LOGO_R_CENTER,
+    206 - LOGO_WIDTH / 2,
+    206 - LOGO_WIDTH / 2,
+    206 - LOGO_WIDTH / 2,
   ];
-  const markStyle = useAnimatedStyle(() => ({
+  const logoCenterY = [
+    centered(459),
+    centered(459),
+    centered(459),
+    centered(459),
+    logo.centerYAnimated * k,
+    logo.centerYAnimated * k,
+  ];
+  const logoStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: (interpolate(stage.value, STAGES, markCenterX) - MARK_SIZE / 2) * k },
-      { translateY: interpolate(stage.value, STAGES, markCenterY) - (MARK_SIZE / 2) * k },
-      { rotate: `${interpolate(stage.value, STAGES, mark.rotate)}deg` },
-      { scale: interpolate(stage.value, STAGES, mark.scale) },
+      { translateX: interpolate(stage.value, STAGES, logoLeft) * k },
+      { translateY: interpolate(stage.value, STAGES, logoCenterY) - (LOGO_HEIGHT / 2) * k },
+      { scale: interpolate(stage.value, STAGES, logo.scale) },
     ],
   }));
-
-  // App name: revealed from the centre next to the mark, then moves under it and turns white.
-  const nameLeft = [
-    206,
-    206,
-    206,
-    groupLeft + MARK_SIZE + MARK_GAP,
-    206 - NAME_WIDTH / 2,
-    206 - NAME_WIDTH / 2,
-  ];
-  const nameWidth = [0, 0, 0, NAME_WIDTH, NAME_WIDTH, NAME_WIDTH];
-  const nameTop = [
-    centered(NAME_TOP_CENTERED),
-    centered(NAME_TOP_CENTERED),
-    centered(NAME_TOP_CENTERED),
-    centered(NAME_TOP_CENTERED),
-    NAME_TOP * k,
-    NAME_TOP * k,
-  ];
-  const nameBoxStyle = useAnimatedStyle(() => ({
-    left: interpolate(stage.value, STAGES, nameLeft) * k,
-    top: interpolate(stage.value, STAGES, nameTop),
-    width: interpolate(stage.value, STAGES, nameWidth) * k + 1,
-  }));
-  const nameGradientStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(stage.value, STAGES, [1, 1, 1, 1, 0, 0]),
-  }));
-  const nameWhiteStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(stage.value, STAGES, [0, 0, 0, 0, 1, 1]),
-  }));
+  const restBoxStyle = useAnimatedStyle(() => {
+    const share = interpolate(stage.value, STAGES, logo.reveal);
+    return { width: (LOGO_WIDTH - LOGO_REST_LEFT) * share * k, opacity: Math.min(1, share * 2) };
+  });
 
   // Tagline: clip box grows from the centre on the splash.
   const taglineBoxStyle = useAnimatedStyle(() => {
@@ -218,47 +196,46 @@ export function IntroScreen() {
         </Animated.View>
 
         <Animated.View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="Reyva"
           style={[
-            { position: 'absolute', left: 0, top: 0, width: MARK_SIZE * k, height: MARK_SIZE * k },
-            markStyle,
+            {
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: LOGO_WIDTH * k,
+              height: LOGO_HEIGHT * k,
+              transformOrigin: `${LOGO_R_CENTER * k}px ${(LOGO_HEIGHT / 2) * k}px`,
+            },
+            logoStyle,
           ]}
         >
           <Image
-            source={require('../../../assets/brand/reyva-app-icon-1024.png')}
-            style={{ width: MARK_SIZE * k, height: MARK_SIZE * k, borderRadius: 5 * k }}
-            accessibilityLabel="Reyva"
+            source={require('../../../assets/brand/reyva-logo-r.png')}
+            style={{ position: 'absolute', width: LOGO_WIDTH * k, height: LOGO_HEIGHT * k }}
           />
-        </Animated.View>
-
-        <Animated.View
-          style={[
-            { position: 'absolute', height: NAME_HEIGHT * k, overflow: 'hidden' },
-            nameBoxStyle,
-          ]}
-        >
-          <Animated.View style={[StyleSheet.absoluteFill, nameGradientStyle]}>
-            <GradientText
-              lines={['Reyva']}
-              fontFamily={fonts.medium}
-              fontSize={NAME_FONT_SIZE * k}
-              width={NAME_WIDTH * k + 1}
-              height={NAME_HEIGHT * k}
-              gradient={gradients.appName}
-            />
-          </Animated.View>
-          <Animated.View style={[StyleSheet.absoluteFill, nameWhiteStyle]}>
-            <KitText
-              numberOfLines={1}
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                left: LOGO_REST_LEFT * k,
+                top: 0,
+                height: LOGO_HEIGHT * k,
+                overflow: 'hidden',
+              },
+              restBoxStyle,
+            ]}
+          >
+            <Image
+              source={require('../../../assets/brand/reyva-logo-rest.png')}
               style={{
-                fontFamily: fonts.medium,
-                fontSize: NAME_FONT_SIZE * k,
-                lineHeight: NAME_FONT_SIZE * 1.5 * k,
-                color: colors.white,
-                width: NAME_WIDTH * k + 1,
+                position: 'absolute',
+                left: -LOGO_REST_LEFT * k,
+                width: LOGO_WIDTH * k,
+                height: LOGO_HEIGHT * k,
               }}
-            >
-              Reyva
-            </KitText>
+            />
           </Animated.View>
         </Animated.View>
 
@@ -352,7 +329,7 @@ function PhoneMockup({
       { rotate: `${interpolate(stage.value, STAGES, rot)}deg` },
     ],
   }));
-  // In the "app name" frame the left phone's round button is yellow; it fades to glass after.
+  // In the "app name" frame the left phone's round button is pink (kit: yellow); it fades to glass after.
   const yellowStyle = useAnimatedStyle(() => ({
     opacity: interpolate(stage.value, STAGES, [0, 0, 0, 1, 0, 0]),
   }));

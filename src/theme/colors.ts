@@ -1,4 +1,4 @@
-// Colours taken from the dating UI kit (Figma, read-only). Do not use the brand kit's palette.
+// Colours: layout and roles from the dating UI kit; values switched to the Reyva brand palette (Reehan, 2026-12-12).
 export const colors = {
   // Screen gradient (splash, animation, sign-in)
   violet: '#6537D4',
@@ -8,11 +8,11 @@ export const colors = {
   chipYellow: '#FFEE9D', // Bio card chips
   chipText: '#0D0543',
 
-  white: '#FFFFFF',
-  offWhite: '#FDFDFD', // buttons, cards, profile background
+  white: '#F7F4FF',
+  offWhite: '#F7F4FF', // buttons, cards, profile background
   black: '#000000',
   primary: '#4B164C', // kit style "Main/Primary": pass and like icons
-  ctaArrowBg: '#4A004A', // dark square on the Start Matching button
+  ctaArrowBg: '#8B2CFF', // dark square on the Start Matching button
 
   facebook: '#1877F2',
   googleText: '#1C001C',
