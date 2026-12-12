@@ -106,7 +106,7 @@ export function IntroScreen() {
   }));
 
   // Logo: the "r" sits centred on its own, grows and settles (kit logo 1 → 3), then the
-  // rest of the wordmark unfolds to its right while the whole logo recentres (app name),
+  // rest of the wordmark slides out from behind it while the whole logo recentres (app name),
   // and the logo moves up to the splash position.
   const logoLeft = [
     206 - LOGO_R_CENTER,
@@ -131,9 +131,14 @@ export function IntroScreen() {
       { scale: interpolate(stage.value, STAGES, logo.scale) },
     ],
   }));
-  const restBoxStyle = useAnimatedStyle(() => {
-    const share = interpolate(stage.value, STAGES, logo.reveal);
-    return { width: (LOGO_WIDTH - LOGO_REST_LEFT) * share * k, opacity: Math.min(1, share * 2) };
+  // "eyva" slides out from behind the "r": the clip box starts at the r's right edge and
+  // the letters travel from fully tucked in to their place (Reehan picked "Slide out").
+  const restSlideStyle = useAnimatedStyle(() => {
+    const p = interpolate(stage.value, [2, 3], [0, 1], 'clamp');
+    return {
+      opacity: interpolate(p, [0, 0.04], [0, 1], 'clamp'),
+      transform: [{ translateX: -(1 - p) * (LOGO_WIDTH - LOGO_REST_LEFT) * k }],
+    };
   });
 
   // Tagline: clip box grows from the centre on the splash.
@@ -211,32 +216,32 @@ export function IntroScreen() {
             logoStyle,
           ]}
         >
+          <View
+            style={{
+              position: 'absolute',
+              left: LOGO_REST_LEFT * k,
+              top: 0,
+              width: (LOGO_WIDTH - LOGO_REST_LEFT) * k,
+              height: LOGO_HEIGHT * k,
+              overflow: 'hidden',
+            }}
+          >
+            <Animated.View style={restSlideStyle}>
+              <Image
+                source={require('../../../assets/brand/reyva-logo-rest.png')}
+                style={{
+                  position: 'absolute',
+                  left: -LOGO_REST_LEFT * k,
+                  width: LOGO_WIDTH * k,
+                  height: LOGO_HEIGHT * k,
+                }}
+              />
+            </Animated.View>
+          </View>
           <Image
             source={require('../../../assets/brand/reyva-logo-r.png')}
             style={{ position: 'absolute', width: LOGO_WIDTH * k, height: LOGO_HEIGHT * k }}
           />
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                left: LOGO_REST_LEFT * k,
-                top: 0,
-                height: LOGO_HEIGHT * k,
-                overflow: 'hidden',
-              },
-              restBoxStyle,
-            ]}
-          >
-            <Image
-              source={require('../../../assets/brand/reyva-logo-rest.png')}
-              style={{
-                position: 'absolute',
-                left: -LOGO_REST_LEFT * k,
-                width: LOGO_WIDTH * k,
-                height: LOGO_HEIGHT * k,
-              }}
-            />
-          </Animated.View>
         </Animated.View>
 
         <Animated.View

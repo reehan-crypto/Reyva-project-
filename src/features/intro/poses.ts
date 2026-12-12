@@ -13,7 +13,7 @@ export const topBlob = { dx: [-133, 40, 0, 0, 0, 0], dy: [-101, 45, 0, 0, 0, 0] 
 export const bottomBlob = { dx: [60, -47, 0, 0, 0, 0], dy: [94, -69, 0, 0, 0, 0] };
 
 // Reyva logo (original brand file, 900 × 278). The intro starts with its "r" alone,
-// then the rest of the wordmark ("eyva") unfolds from it (Reehan, 2026-12-12).
+// then the rest of the wordmark ("eyva") slides out from behind it (Reehan, 2026-12-12).
 export const LOGO_SRC_W = 900;
 export const LOGO_SRC_H = 278;
 export const LOGO_WIDTH = 220;
@@ -22,7 +22,6 @@ export const LOGO_R_CENTER = (75 / LOGO_SRC_W) * LOGO_WIDTH; // centre of the "r
 export const LOGO_REST_LEFT = (140 / LOGO_SRC_W) * LOGO_WIDTH; // where "eyva" starts
 export const logo = {
   scale: [1, 44.545 / 30.909, 1, 1, 1, 1], // kit's logo 2 grow step, no rotation
-  reveal: [0, 0, 0, 1, 1, 1], // share of "eyva" shown
   centerYAnimated: 159 + (315 - 159) / 2, // centre of the kit's mark + name block on the splash
 };
 
