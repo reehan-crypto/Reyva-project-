@@ -1,4 +1,4 @@
-// Building blocks for the screens the kit doesn't draw (phone number, code, consent, legal).
+// Building blocks for the screens the kit doesn't draw (phone number, code, legal).
 // They reuse the kit's parts: the night background, Poppins, the 66pt rounded field shape
 // of the Google button, the Start Matching call to action and the round icon buttons.
 import { Image } from 'expo-image';

@@ -4,4 +4,4 @@ export { DEMO_CODE } from './demoService';
 export { AuthProvider, useAuth } from './AuthProvider';
 export { SignInScreen } from './SignInScreen';
 export { PhoneCodeScreen, PhoneNumberScreen } from './PhoneScreens';
-export { ConsentScreen, LegalScreen } from './LegalScreens';
+export { LegalScreen } from './LegalScreens';

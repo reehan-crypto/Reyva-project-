@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,7 +23,6 @@ import Animated, {
 import { GradientView, KitText, ScreenBackground, SocialButton } from '@/components/kit';
 import { colors, fonts, gradients, KIT_HEIGHT, useKitScale } from '@/theme';
 
-import { useAuth } from './AuthProvider';
 import { auth } from './service';
 import { SignInCancelled } from './types';
 
@@ -56,7 +55,6 @@ export function SignInScreen() {
   const s = useKitScale();
   const router = useRouter();
   const { height } = useWindowDimensions();
-  const { termsAccepted } = useAuth();
   const [busy, setBusy] = useState<Provider | null>(null);
 
   // Entrance after the splash eases out: the photo panel settles in from above, then the
@@ -84,11 +82,6 @@ export function SignInScreen() {
   const taglineTop = logoBottom + Math.max(0, googleTop - logoBottom - TAGLINE.height) * 0.47;
 
   const start = async (provider: Provider) => {
-    // New users accept the Terms and Privacy Policy before registering.
-    if (!termsAccepted) {
-      router.push({ pathname: '/consent', params: { next: provider } } as Href);
-      return;
-    }
     if (provider === 'phone') {
       router.push('/phone');
       return;
@@ -260,23 +253,15 @@ export function SignInScreen() {
             color: colors.legalText,
           }}
         >
-          By signing up, you agree to our{' '}
+          By continuing, you agree to the{' '}
           <KitText
             accessibilityRole="link"
             onPress={() => router.push('/legal/terms')}
             style={styles.link}
           >
-            Terms
-          </KitText>
-          . See how we use your data in our{' '}
-          <KitText
-            accessibilityRole="link"
-            onPress={() => router.push('/legal/privacy')}
-            style={styles.link}
-          >
-            Privacy Policy
-          </KitText>
-          .{'\n'}We never post to Facebook
+            Terms & Conditions
+          </KitText>{' '}
+          of Reyva.
         </KitText>
       </Animated.View>
     </ScreenBackground>
