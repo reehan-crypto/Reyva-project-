@@ -3,7 +3,7 @@
 // of the Google button, the Start Matching call to action and the round icon buttons.
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
@@ -59,13 +59,15 @@ export function FormScreen({
 }) {
   const s = useKitScale();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   return (
     <ScreenBackground>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: insets.top + s(72),
+          // Content starts 20% of the screen height lower than before (Reehan, 2026-12-12).
+          paddingTop: insets.top + s(72) + height * 0.2,
           paddingBottom: insets.bottom + s(32),
           paddingHorizontal: s(28),
         }}

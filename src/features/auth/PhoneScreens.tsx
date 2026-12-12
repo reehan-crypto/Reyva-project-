@@ -103,7 +103,8 @@ export function PhoneNumberScreen() {
         </View>
       </View>
       <ErrorText>{error}</ErrorText>
-      <View style={{ marginTop: s(20) }}>
+      {/* 8% more space around Send Code than the original 20pt. */}
+      <View style={{ marginVertical: s(21.6) }}>
         <PrimaryButton
           label={sending ? 'Sending…' : 'Send Code'}
           disabled={!valid || sending}
@@ -145,13 +146,29 @@ function CountryPicker({
   const { width, height } = useWindowDimensions();
   const panelW = Math.min(s(300), width - anchor.x - s(16));
   const top = anchor.y + anchor.h + s(8);
-  const maxH = Math.min(s(288), height - top - s(24));
+  const maxH = Math.min(s(340), height - top - s(24));
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const list = q
+    ? COUNTRIES.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.dial.includes(q.replace(/^\+?/, '+')) ||
+          c.iso.toLowerCase() === q,
+      )
+    : COUNTRIES;
   const index = Math.max(
     0,
-    COUNTRIES.findIndex((c) => c.iso === selected),
+    list.findIndex((c) => c.iso === selected),
   );
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onShow={() => setQuery('')}
+      onRequestClose={onClose}
+    >
       <Pressable accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View
         style={{
@@ -169,12 +186,56 @@ function CountryPicker({
         }}
       >
         <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+        <View
+          style={{
+            margin: s(8),
+            marginBottom: s(2),
+            height: s(42),
+            borderRadius: s(12),
+            backgroundColor: `${colors.white}12`,
+            borderWidth: 1,
+            borderColor: `${colors.white}1F`,
+            justifyContent: 'center',
+            paddingHorizontal: s(12),
+          }}
+        >
+          <TextInput
+            accessibilityLabel="Search country"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search country"
+            placeholderTextColor={colors.muted}
+            autoCorrect={false}
+            autoFocus={Platform.OS === 'web'}
+            style={
+              {
+                fontFamily: fonts.medium,
+                fontSize: s(14),
+                color: colors.white,
+                outlineStyle: 'none',
+              } as object
+            }
+          />
+        </View>
         <FlatList
-          data={COUNTRIES}
+          data={list}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(c) => c.iso}
-          initialScrollIndex={Math.max(0, index - 2)}
+          initialScrollIndex={q ? 0 : Math.max(0, index - 2)}
           getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
           contentContainerStyle={{ paddingVertical: s(6) }}
+          ListEmptyComponent={
+            <KitText
+              style={{
+                padding: s(16),
+                fontFamily: fonts.medium,
+                fontSize: s(14),
+                color: colors.muted,
+              }}
+            >
+              No matches
+            </KitText>
+          }
           renderItem={({ item }) => {
             const active = item.iso === selected;
             return (
