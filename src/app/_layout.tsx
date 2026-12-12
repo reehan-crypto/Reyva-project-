@@ -24,8 +24,8 @@ export default function RootLayout() {
           >
             <Stack.Screen name="consent" options={{ presentation: 'modal' }} />
             {/* Splash → sign-in: a soft cross-fade; the sign-in screen runs its own entrance. */}
-            <Stack.Screen name="sign-in" options={{ animation: 'fade', animationDuration: 350 }} />
-            <Stack.Screen name="home" options={{ animation: 'fade', animationDuration: 350 }} />
+            <Stack.Screen name="sign-in" options={{ animation: 'fade', animationDuration: 460 }} />
+            <Stack.Screen name="home" options={{ animation: 'fade', animationDuration: 460 }} />
           </Stack>
         </AuthProvider>
       </SafeAreaProvider>

@@ -88,7 +88,7 @@ export function IntroScreen() {
       return;
     }
     leaving.set(
-      withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }, (ok) => {
+      withTiming(1, { duration: 550, easing: Easing.out(Easing.cubic) }, (ok) => {
         if (ok) runOnJS(go)();
       }),
     );

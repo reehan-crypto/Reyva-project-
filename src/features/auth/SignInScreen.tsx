@@ -65,7 +65,7 @@ export function SignInScreen() {
   const enter = useSharedValue(reduceMotion ? 1 : 0);
   useEffect(() => {
     if (!reduceMotion)
-      enter.value = withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic) });
+      enter.value = withTiming(1, { duration: 1250, easing: Easing.out(Easing.cubic) });
   }, [enter, reduceMotion]);
   const panelIn = useRise(enter, 0, 0.55, -30);
   const logoIn = useRise(enter, 0.15, 0.6, 0, 0.92);
