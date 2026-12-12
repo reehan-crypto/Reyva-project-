@@ -1,0 +1,114 @@
+// Who appears on Home, and in what order. Pure functions: the Firebase and demo backends
+// both use them, and they are unit tested (matching.test.ts).
+import type { DeckProfile, Gender, NationalityPreference, ShowMe, UserProfile } from './types';
+
+/** No more than this many profiles in a row share a nationality while others are left. */
+export const MAX_SAME_NATIONALITY_RUN = 3;
+
+export function showMeIncludes(showMe: ShowMe, gender: Gender) {
+  if (showMe === 'everyone') return true;
+  return showMe === 'women' ? gender === 'woman' : gender === 'man';
+}
+
+/** Genders to ask the database for, given someone's "Show me". */
+export function gendersFor(showMe: ShowMe): Gender[] {
+  return showMe === 'everyone'
+    ? ['woman', 'man', 'nonbinary']
+    : [showMe === 'women' ? 'woman' : 'man'];
+}
+
+/** True when `pref` allows someone holding any of `nationalities` (dual nationals count for either). */
+export function nationalityAllowed(pref: NationalityPreference, nationalities: string[]) {
+  if (pref.mode === 'all') return true;
+  return nationalities.some((n) => pref.nationalities.includes(n));
+}
+
+export function distanceKm(
+  a: { lat: number; lng: number } | null,
+  b: { lat: number; lng: number } | null,
+): number | null {
+  if (!a || !b) return null;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Both people fit each other: gender and Show me, age ranges, distance and nationality
+ * preferences, checked both ways.
+ */
+export function compatible(me: UserProfile, other: UserProfile) {
+  if (other.uid === me.uid || !other.setupComplete) return false;
+  if (!showMeIncludes(me.showMe, other.gender) || !showMeIncludes(other.showMe, me.gender))
+    return false;
+  if (other.age < me.ageMin || other.age > me.ageMax) return false;
+  if (me.age < other.ageMin || me.age > other.ageMax) return false;
+  if (!nationalityAllowed(me.nationalityPref, other.nationalities)) return false;
+  if (!nationalityAllowed(other.nationalityPref, me.nationalities)) return false;
+  const d = distanceKm(me.location, other.location);
+  if (d !== null && (d > me.maxDistanceKm || d > other.maxDistanceKm)) return false;
+  return true;
+}
+
+/**
+ * Builds the deck: compatible people not already swiped, blocked or matched; people who share a
+ * language first, nearest first within that; then mixed so one nationality doesn't fill the deck.
+ */
+export function buildDeck(
+  me: UserProfile,
+  candidates: UserProfile[],
+  exclude: ReadonlySet<string> = new Set(),
+): DeckProfile[] {
+  const ranked = candidates
+    .filter((c) => !exclude.has(c.uid) && compatible(me, c))
+    .map<DeckProfile>((c) => ({
+      ...c,
+      distanceKm: distanceKm(me.location, c.location),
+      sharesLanguage: c.languages.some((l) => me.languages.includes(l)),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.sharesLanguage) - Number(a.sharesLanguage) ||
+        (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
+        a.uid.localeCompare(b.uid),
+    );
+  return mixNationalities(ranked);
+}
+
+/**
+ * Keeps the ranked order, except that after MAX_SAME_NATIONALITY_RUN profiles in a row of one
+ * nationality, the best-ranked profile of another nationality is moved up.
+ * A profile's nationality for mixing is its first one.
+ */
+export function mixNationalities<T extends { nationalities: string[] }>(ranked: T[]): T[] {
+  const rest = [...ranked];
+  const out: T[] = [];
+  const key = (p: T) => p.nationalities[0] ?? '';
+  while (rest.length) {
+    let pick = 0;
+    const last = out.slice(-MAX_SAME_NATIONALITY_RUN);
+    if (last.length === MAX_SAME_NATIONALITY_RUN && last.every((p) => key(p) === key(last[0]))) {
+      const other = rest.findIndex((p) => key(p) !== key(last[0]));
+      if (other !== -1) pick = other;
+    }
+    out.push(rest.splice(pick, 1)[0]);
+  }
+  return out;
+}
+
+/** Age in whole years on `today`. */
+export function ageOn(birthday: { year: number; month: number; day: number }, today = new Date()) {
+  let age = today.getFullYear() - birthday.year;
+  const m = today.getMonth() + 1;
+  if (m < birthday.month || (m === birthday.month && today.getDate() < birthday.day)) age -= 1;
+  return age;
+}
+
+/** The id of the match between two people (sorted, so both sides agree). */
+export function matchId(a: string, b: string) {
+  return [a, b].sort().join('_');
+}

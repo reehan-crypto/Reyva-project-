@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,22 +13,33 @@ import {
   TabBar,
   type TabKey,
 } from '@/components/kit';
+import { TextButton } from '@/features/auth/parts';
+import {
+  backend,
+  type DeckProfile,
+  flagOf,
+  languageName,
+  nationalityName,
+  type SwipeAction,
+  type UserProfile,
+} from '@/features/data';
 import { colors, fonts, useKitScale } from '@/theme';
 
-import { SAMPLE_PROFILES } from './sampleProfiles';
 import { type SwipeDirection, SwipeCard } from './SwipeCard';
 
 type Props = {
+  /** The signed-in person: decides who appears and which interests are shared. */
+  me: UserProfile;
   /** Signs out (for now from the My profile tab, until the profile screens exist). */
   onSignOut?: () => void;
 };
 
 /**
  * Home: the kit's profile card with the full profile under it. Swipe right (or tap the heart)
- * to like, left (or the cross) to pass, the star to super like. Shows the sample profiles in a
- * loop until real profiles come from the backend.
+ * to like, left (or the cross) to pass, the star to super like. People come from the backend in
+ * the order of the matching rules; each swipe is saved.
  */
-export function ProfileScreen({ onSignOut }: Props) {
+export function ProfileScreen({ me, onSignOut }: Props) {
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -37,12 +48,29 @@ export function ProfileScreen({ onSignOut }: Props) {
   const [command, setCommand] = useState<{ direction: SwipeDirection; n: number }>();
   const progress = useSharedValue(0);
 
-  const count = SAMPLE_PROFILES.length;
-  const profile = SAMPLE_PROFILES[index % count];
-  const next = SAMPLE_PROFILES[(index + 1) % count];
+  const [deck, setDeck] = useState<DeckProfile[] | null>(null);
 
-  const onSwiped = () => {
-    // Liking and matching are saved once the backend is in (phase 2).
+  const load = useCallback(() => {
+    backend
+      .loadDeck(me)
+      .then((d) => {
+        setDeck(d);
+        setIndex(0);
+        setPhotoIndex(0);
+      })
+      .catch(() => setDeck([]));
+  }, [me]);
+  useEffect(load, [load]);
+
+  const profile = deck?.[index];
+  const next = deck?.[index + 1];
+
+  const onSwiped = (direction: SwipeDirection) => {
+    if (!profile) return;
+    const action: SwipeAction =
+      direction === 'right' ? 'like' : direction === 'left' ? 'pass' : 'star';
+    // Saved in the background; a like back turns into a match on the server.
+    backend.swipe(me.uid, profile.uid, action).catch(() => undefined);
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
@@ -75,6 +103,35 @@ export function ProfileScreen({ onSignOut }: Props) {
   };
 
   const tabHeight = s(73) + insets.bottom;
+  if (!deck) return <ScreenBackground blobs={false} />;
+  if (!profile) {
+    return (
+      <ScreenBackground blobs={false}>
+        <View style={[styles.empty, { paddingBottom: tabHeight }]}>
+          <KitText
+            style={[styles.heading, { fontSize: s(18), lineHeight: s(27), textAlign: 'center' }]}
+          >
+            {"You've seen everyone nearby for now"}
+          </KitText>
+          <KitText
+            style={[styles.hide, { fontSize: s(14), lineHeight: s(21), textAlign: 'center' }]}
+          >
+            New people show up as they join. You can also widen your match preferences.
+          </KitText>
+          {backend.resetDemo ? (
+            <TextButton
+              label="See them again"
+              onPress={() => backend.resetDemo?.(me.uid).then(load)}
+            />
+          ) : null}
+        </View>
+        <View style={styles.tabBar}>
+          <TabBar active="home" onPress={onTab} />
+        </View>
+      </ScreenBackground>
+    );
+  }
+  const shared = new Set(me.interests.map((i) => i.toLowerCase()));
   return (
     <ScreenBackground blobs={false}>
       <ScrollView
@@ -88,9 +145,9 @@ export function ProfileScreen({ onSignOut }: Props) {
       >
         <View style={{ height: s(634) }}>
           {/* The next card waits behind; keys keep each card's own motion when it moves up. */}
-          {next.id !== profile.id && (
+          {next && (
             <SwipeCard
-              key={`${next.id}-${index + 1}`}
+              key={next.uid}
               profile={next}
               isTop={false}
               photoIndex={0}
@@ -101,7 +158,7 @@ export function ProfileScreen({ onSignOut }: Props) {
             />
           )}
           <SwipeCard
-            key={`${profile.id}-${index}`}
+            key={profile.uid}
             profile={profile}
             isTop
             photoIndex={photoIndex}
@@ -119,10 +176,17 @@ export function ProfileScreen({ onSignOut }: Props) {
 
         <Section title="My Interest">
           {profile.interests.map((i) => (
-            <Chip key={i.label} label={i.label} variant={i.shared ? 'selected' : 'outline'} />
+            <Chip
+              key={i}
+              label={i}
+              variant={shared.has(i.toLowerCase()) ? 'selected' : 'outline'}
+            />
           ))}
         </Section>
         <Section title="About me">
+          {profile.nationalities.map((n) => (
+            <Chip key={n} label={`${flagOf(n)} ${nationalityName(n)}`} />
+          ))}
           {profile.aboutMe.map((t) => (
             <Chip key={t} label={t} />
           ))}
@@ -133,8 +197,12 @@ export function ProfileScreen({ onSignOut }: Props) {
           ))}
         </Section>
         <Section title="Languages">
-          {profile.languages.map((t) => (
-            <Chip key={t} label={t} />
+          {profile.languages.map((l) => (
+            <Chip
+              key={l}
+              label={languageName(l)}
+              variant={me.languages.includes(l) ? 'selected' : 'outline'}
+            />
           ))}
         </Section>
 
@@ -192,4 +260,11 @@ const styles = StyleSheet.create({
   recommendText: { fontFamily: fonts.regular, color: colors.white },
   hide: { fontFamily: fonts.regular, color: colors.mutedText },
   tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+    gap: 12,
+  },
 });

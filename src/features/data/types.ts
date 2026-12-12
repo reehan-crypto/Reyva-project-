@@ -1,0 +1,54 @@
+// Reyva's data model, shared by the Firebase backend, the demo backend and the matching rules.
+
+export type Gender = 'woman' | 'man' | 'nonbinary';
+export type ShowMe = 'women' | 'men' | 'everyone';
+
+/** A photo is a download URL (Firebase Storage) or a bundled image (demo profiles). */
+export type PhotoSource = string | number;
+
+/** Which nationalities someone wants to be matched with (Reehan, 2026-12-12). */
+export type NationalityPreference = { mode: 'all' } | { mode: 'only'; nationalities: string[] };
+
+/** Coarse location: about 1 km precision, never the exact spot. */
+export type CoarseLocation = { lat: number; lng: number; place: string };
+
+/** Public profile: `users/{uid}`. The birthday lives in `users/{uid}/private/info`. */
+export type UserProfile = {
+  uid: string;
+  name: string;
+  age: number;
+  gender: Gender;
+  /** ISO 3166-1 alpha-2 codes, one or more. */
+  nationalities: string[];
+  /** ISO 639-1 codes of the languages they want to chat in, one or more. */
+  languages: string[];
+  photos: PhotoSource[];
+  bio: string;
+  /** The three chips in the Bio card. */
+  bioTags: string[];
+  interests: string[];
+  aboutMe: string[];
+  lookingFor: string[];
+  location: CoarseLocation | null;
+  /** Match preferences (editable later in My profile → Match preferences). */
+  showMe: ShowMe;
+  ageMin: number;
+  ageMax: number;
+  maxDistanceKm: number;
+  nationalityPref: NationalityPreference;
+  setupComplete: boolean;
+};
+
+export type SwipeAction = 'like' | 'pass' | 'star';
+
+/** `swipes/{from}_{to}`; private to `from`. */
+export type Swipe = { from: string; to: string; action: SwipeAction };
+
+/** `matches/{a}_{b}` with the two ids sorted; only the match function creates these. */
+export type Match = { id: string; users: [string, string]; createdAt: number };
+
+/** A profile ready for the card: the person plus how far away they are. */
+export type DeckProfile = UserProfile & { distanceKm: number | null; sharesLanguage: boolean };
+
+export const MIN_AGE = 18;
+export const MAX_MESSAGE_LENGTH = 1000;
