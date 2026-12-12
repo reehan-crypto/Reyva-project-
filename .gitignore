@@ -47,3 +47,8 @@ preview/
 # Firebase app configs (added locally / as EAS secrets)
 firebase/*.json
 firebase/*.plist
+!firebase/firestore.indexes.json
+
+# Firebase emulator logs
+*-debug.log
+firebase-export-*/

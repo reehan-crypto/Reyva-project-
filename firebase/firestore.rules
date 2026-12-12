@@ -1,0 +1,91 @@
+rules_version = '2';
+
+// Reyva Firestore rules. Tested in firebase/tests/rules.test.ts against the emulator.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function strings(list, max) { return list is list && list.size() <= max; }
+
+    // Public profile. Anyone signed in may read; only the owner writes, with sane values.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isMe(uid) && validProfile(request.resource.data);
+      allow delete: if isMe(uid);
+
+      function validProfile(p) {
+        return p.uid == uid
+          && p.name is string && p.name.size() > 0 && p.name.size() <= 40
+          && p.age is number && p.age >= 18 && p.age <= 120
+          && p.gender in ['woman', 'man', 'nonbinary']
+          && p.showMe in ['women', 'men', 'everyone']
+          && strings(p.nationalities, 5) && p.nationalities.size() >= 1
+          && strings(p.languages, 10) && p.languages.size() >= 1
+          && strings(p.photos, 6)
+          && p.bio is string && p.bio.size() <= 500
+          && strings(p.interests, 5)
+          && p.ageMin is number && p.ageMax is number && p.ageMin >= 18 && p.ageMin <= p.ageMax
+          && p.maxDistanceKm is number && p.maxDistanceKm > 0
+          && p.nationalityPref.mode in ['all', 'only']
+          && (p.nationalityPref.mode == 'all' || strings(p.nationalityPref.nationalities, 50))
+          && p.setupComplete is bool;
+      }
+
+      // Birthday and other private details: owner only.
+      match /private/{docId} {
+        allow read, write: if isMe(uid);
+      }
+      // People hidden from this person (blocked either way); written by the server only.
+      match /hidden/{otherUid} {
+        allow read: if isMe(uid);
+      }
+    }
+
+    // Likes and passes: `{from}_{to}`. Only the person who swiped can write or read them.
+    match /swipes/{swipeId} {
+      allow read: if signedIn() && resource.data.from == request.auth.uid;
+      allow create, update: if signedIn()
+        && swipeId == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.action in ['like', 'pass', 'star'];
+    }
+
+    // Matches are created by the onSwipe function only. The two people can read them.
+    match /matches/{matchId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.users;
+
+      // Chat (milestone 9): only the two matched people, text up to 1,000 characters.
+      match /messages/{messageId} {
+        function member() {
+          return signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.users;
+        }
+        allow read: if member();
+        allow create: if member()
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000;
+      }
+    }
+
+    // Blocks: `{from}_{to}`; the server hides both people from each other and ends the match.
+    match /blocks/{blockId} {
+      allow read: if signedIn() && resource.data.from == request.auth.uid;
+      allow create: if signedIn()
+        && blockId == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.from == request.auth.uid;
+    }
+
+    // Reports go to the Reyva team; the reporter can file but not read them.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.reason in
+          ['fake', 'inappropriate-photos', 'harassment', 'scam', 'underage', 'other']
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 1000;
+    }
+  }
+}

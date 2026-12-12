@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   if (firebaseReady) {
     plugins.push('@react-native-firebase/app', '@react-native-firebase/auth', [
       'expo-build-properties',
-      { ios: { useFrameworks: 'static', forceStaticLinking: ['RNFBApp', 'RNFBAuth'] } },
+      { ios: { useFrameworks: 'static', forceStaticLinking: ['RNFBApp', 'RNFBAuth', 'RNFBFirestore', 'RNFBStorage'] } },
     ]);
     if (googleScheme) {
       plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme: googleScheme }]);

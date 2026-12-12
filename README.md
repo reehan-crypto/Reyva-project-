@@ -58,5 +58,24 @@ the build to Firebase automatically.
 4. Build a development build with EAS (`eas build --profile development`); the native
    sign-in SDKs don't run in Expo Go.
 
+## Backend (Firebase)
+
+Data lives in Firestore, photos in Cloud Storage, and matches are made by Cloud Functions
+(`functions/`). Without the Firebase config the app and the web preview use a built-in demo
+backend (`src/features/data/demoBackend.ts`) with sample people that follows the same rules.
+
+- `src/features/data/matching.ts`: who appears on Home and in what order (gender and Show me,
+  age range and distance both ways, nationality preference both ways, shared languages first,
+  no more than 3 of one nationality in a row). Tests: `npm test`.
+- `firebase/firestore.rules`, `firebase/storage.rules`, `firebase/firestore.indexes.json`.
+- `functions/src/index.ts`: `onSwipe` (a like back becomes a match) and `onBlock` (hides both
+  people from each other and ends the match).
+- Emulator tests for the rules, the deck query and both functions: `cd functions && npm install && npm test`
+  (needs Java). To run the app against the emulators, start them with
+  `npx firebase emulators:start` and set `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST` to the computer's
+  address.
+- Going live: the project must be on the Blaze (pay as you go) plan, which Cloud Storage and
+  Cloud Functions require; then `npx firebase deploy --only firestore,storage,functions`.
+
 Terms & Conditions and Privacy Policy text in `src/features/auth/legalText.ts` is a
 placeholder until the final wording is supplied.

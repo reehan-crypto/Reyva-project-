@@ -1,0 +1,31 @@
+import type { DeckProfile, Match, SwipeAction, UserProfile } from './types';
+
+export type ReportReason =
+  'fake' | 'inappropriate-photos' | 'harassment' | 'scam' | 'underage' | 'other';
+
+/**
+ * Everything the app reads and writes. Two implementations: Firebase (phones built with the
+ * Firebase config) and the demo backend (web preview and builds before Firebase is set up).
+ */
+export interface Backend {
+  mode: 'demo' | 'firebase';
+  /** The person's own profile, or null before profile setup. */
+  getProfile(uid: string): Promise<UserProfile | null>;
+  /** Creates or updates the person's own profile (and their private birthday). */
+  saveProfile(
+    profile: UserProfile,
+    birthday?: { year: number; month: number; day: number },
+  ): Promise<void>;
+  /** Uploads a photo from the device and returns its URL. */
+  uploadPhoto(uid: string, localUri: string): Promise<string>;
+  /** People for Home, in order (see matching.ts). */
+  loadDeck(me: UserProfile): Promise<DeckProfile[]>;
+  /** Saves a like, pass or super like. A like back turns into a match on the server. */
+  swipe(from: string, to: string, action: SwipeAction): Promise<void>;
+  /** Live list of the person's matches, newest first. */
+  onMatches(uid: string, cb: (matches: Match[]) => void): () => void;
+  block(from: string, to: string): Promise<void>;
+  report(from: string, to: string, reason: ReportReason, details?: string): Promise<void>;
+  /** Demo only: forget swipes so the preview can be tried again. */
+  resetDemo?(uid: string): Promise<void>;
+}

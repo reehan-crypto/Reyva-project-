@@ -23,12 +23,12 @@ import {
 } from '@/components/kit';
 import { colors, fonts, gradients, useKitScale } from '@/theme';
 
-import type { Profile } from './sampleProfiles';
+import type { DeckProfile } from '@/features/data';
 
 export type SwipeDirection = 'left' | 'right' | 'up';
 
 type Props = {
-  profile: Profile;
+  profile: DeckProfile;
   /** The top card takes gestures; the one behind waits, slightly smaller. */
   isTop: boolean;
   photoIndex: number;
@@ -170,7 +170,7 @@ export function SwipeCard({
           ]}
         >
           <Image
-            source={photos[photoIndex]}
+            source={toSource(photos[photoIndex])}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={120}
@@ -204,20 +204,18 @@ export function SwipeCard({
         </View>
 
         <View pointerEvents="none" style={{ position: 'absolute', left: s(24), top: s(449) }}>
-          {[`${profile.age},`, profile.name, `${profile.place}, ${profile.distanceKm}km`].map(
-            (line) => (
-              <KitText
-                key={line}
-                numberOfLines={1}
-                style={[
-                  styles.line,
-                  { fontSize: 20 * k, lineHeight: 24 * k, height: 30 * k, width: s(320) },
-                ]}
-              >
-                {line}
-              </KitText>
-            ),
-          )}
+          {[`${profile.age},`, profile.name, placeLine(profile)].map((line) => (
+            <KitText
+              key={line}
+              numberOfLines={1}
+              style={[
+                styles.line,
+                { fontSize: 20 * k, lineHeight: 24 * k, height: 30 * k, width: s(320) },
+              ]}
+            >
+              {line}
+            </KitText>
+          ))}
         </View>
 
         <View style={{ position: 'absolute', left: s(9), top: s(553) }}>
@@ -238,3 +236,16 @@ const styles = StyleSheet.create({
   zone: { flex: 1 },
   line: { fontFamily: fonts.medium, color: colors.white },
 });
+
+/** A stored photo is a URL; a demo photo is a bundled image. */
+function toSource(photo: DeckProfile['photos'][number] | undefined) {
+  return typeof photo === 'string' ? { uri: photo } : photo;
+}
+
+/** "Malé, 3km" as in the kit; only the distance is shown, never the exact spot. */
+function placeLine(p: DeckProfile) {
+  const place = p.location?.place ?? '';
+  if (p.distanceKm === null) return place;
+  const km = Math.max(1, Math.round(p.distanceKm));
+  return place ? `${place}, ${km}km` : `${km}km`;
+}
