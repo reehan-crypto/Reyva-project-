@@ -66,8 +66,8 @@ export function FormScreen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
-          // Content starts 20% of the screen height lower than before (Reehan, 2026-12-12).
-          paddingTop: insets.top + s(72) + height * 0.2,
+          // Content starts 5% of the screen height lower (moved down 20%, then up 15%; Reehan).
+          paddingTop: insets.top + s(72) + height * 0.05,
           paddingBottom: insets.bottom + s(32),
           paddingHorizontal: s(28),
         }}
