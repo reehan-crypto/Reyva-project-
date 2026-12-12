@@ -15,13 +15,14 @@ type Variant = 'bio' | 'outline' | 'selected';
  */
 export function Chip({ label, variant = 'outline' }: { label: string; variant?: Variant }) {
   const s = useKitScale();
+  const color = variant === 'bio' ? colors.chipText : colors.chipOutlineText;
   const text = (
     <KitText
       style={{
         fontFamily: fonts.regular,
         fontSize: s(12),
         lineHeight: s(18),
-        color: colors.chipText,
+        color,
         textAlign: 'center',
       }}
     >
