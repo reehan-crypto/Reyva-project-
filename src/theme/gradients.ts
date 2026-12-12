@@ -14,8 +14,8 @@ export const gradients = {
   bioCard: {
     angle: 121.85966802444278,
     stops: [
-      { color: '#800080', at: 0.0034064 },
-      { color: '#6537D4', at: 1.0571 },
+      { color: '#8B2CFF', at: 0.0034064 },
+      { color: '#D52CDC', at: 1.0571 },
     ],
   },
   tagline: {
@@ -45,22 +45,22 @@ export const gradients = {
   progressActive: {
     angle: 90,
     stops: [
-      { color: '#800080CC', at: 0 },
-      { color: '#6537D4CC', at: 1 },
+      { color: '#8B2CFFCC', at: 0 },
+      { color: '#D52CDCCC', at: 1 },
     ],
   },
   progressInactive: {
     angle: 90,
     stops: [
-      { color: '#80008024', at: 0 },
-      { color: '#6537D424', at: 1 },
+      { color: '#8B2CFF24', at: 0 },
+      { color: '#D52CDC24', at: 1 },
     ],
   },
   chipSelected: {
     angle: 180,
     stops: [
-      { color: '#80008040', at: 0 },
-      { color: '#6537D440', at: 1 },
+      { color: '#8B2CFF40', at: 0 },
+      { color: '#D52CDC40', at: 1 },
     ],
   },
   signInPhotoFade: {
@@ -68,7 +68,7 @@ export const gradients = {
     stops: [
       { color: '#000000BF', at: 0 },
       { color: '#12121280', at: 0.63426 },
-      { color: '#FDFDFDD6', at: 0.98646 },
+      { color: '#08060ED6', at: 0.98646 },
     ],
   },
   profilePhotoFade: {

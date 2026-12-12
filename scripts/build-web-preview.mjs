@@ -74,15 +74,16 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
 .phone{width:412px;height:917px;border-radius:44px;overflow:hidden;box-shadow:0 0 0 10px #000,0 24px 60px #0006;transform-origin:center;flex:none}
 iframe{border:0;width:412px;height:917px;display:block}
+main .bar{display:flex;gap:10px}
 button{font:inherit;padding:10px 18px;min-height:44px;border-radius:22px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid #800080;outline-offset:2px}
-@media (max-width:500px){main{padding:0;gap:0}.phone{width:100vw;height:100dvh;border-radius:0;box-shadow:none;transform:none!important}iframe{width:100vw;height:100dvh}.bar{display:none}}
+@media (max-width:500px){main{padding:0;gap:0}.phone{width:100vw;height:100dvh;border-radius:0;box-shadow:none;transform:none!important}iframe{width:100vw;height:100dvh}.bar{display:none!important}}
 </style>
 </head>
 <body>
 <main>
 <div class="phone" id="phone"><iframe id="app" src="app.html" title="Reyva app"></iframe></div>
-<div class="bar"><button id="replay" type="button">Replay intro</button></div>
+<div class="bar"><button id="replay" type="button">Replay intro</button><button id="signout" type="button">Sign out and restart</button></div>
 </main>
 <script>
 {
@@ -96,6 +97,11 @@ button:focus-visible{outline:2px solid #800080;outline-offset:2px}
   addEventListener('resize', fit);
   fit();
   document.getElementById('replay').addEventListener('click', () => {
+    document.getElementById('app').src = 'app.html';
+  });
+  // Every reload starts signed out; this also clears any saved preview session.
+  document.getElementById('signout').addEventListener('click', () => {
+    try { localStorage.removeItem('reyva.demoUser'); } catch (e) {}
     document.getElementById('app').src = 'app.html';
   });
 }

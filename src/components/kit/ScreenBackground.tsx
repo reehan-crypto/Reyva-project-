@@ -18,9 +18,11 @@ type Props = {
   /** Extra (animated) transforms for the blobs, used by the intro animation. */
   topBlobStyle?: BlobStyle;
   bottomBlobStyle?: BlobStyle;
+  /** The kit's soft blobs (hidden on screens where the kit covers them). */
+  blobs?: boolean;
 };
 
-export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle }: Props) {
+export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle, blobs = true }: Props) {
   const s = useKitScale();
   return (
     <GradientView gradient={gradients.screen} style={styles.fill}>
@@ -54,7 +56,7 @@ export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle }: Pr
           <Rect key={g.id} x="0" y="0" width="412" height="917" fill={`url(#${g.id})`} />
         ))}
       </Svg>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, !blobs && styles.hidden]}>
         {/* Top blob: 328 × 240 shape rotated 166.5°, its shadow padding is 30 on each side. */}
         <Animated.View style={[StyleSheet.absoluteFill, topBlobStyle]}>
           <View
@@ -117,4 +119,5 @@ const GLOWS = [
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' },
+  hidden: { display: 'none' },
 });

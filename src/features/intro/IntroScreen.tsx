@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
+  Easing,
   interpolate,
   runOnJS,
   type SharedValue,
@@ -11,9 +12,11 @@ import Animated, {
   useSharedValue,
   withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
-import { CtaButton, GradientText, ScreenBackground } from '@/components/kit';
+import { GradientText, ScreenBackground, SlideCta } from '@/components/kit';
+import { useAuth } from '@/features/auth';
 import { fonts, gradients, KIT_WIDTH } from '@/theme';
 
 import {
@@ -62,6 +65,7 @@ const PHONE_IMAGES = {
  */
 export function IntroScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { width, height } = useWindowDimensions();
   const k = width / KIT_WIDTH;
   const reduceMotion = useReducedMotion();
@@ -70,6 +74,29 @@ export function IntroScreen() {
   const frozen = __DEV__ && params.stage !== undefined ? Number(params.stage) : null;
   const stage = useSharedValue(frozen ?? 0);
   const [finished, setFinished] = useState(false);
+  // 0 → 1 while the splash eases out after Start Matching, before the next screen.
+  const leaving = useSharedValue(0);
+  useFocusEffect(
+    useCallback(() => {
+      leaving.set(withTiming(0, { duration: 300 }));
+    }, [leaving]),
+  );
+  const go = useCallback(() => router.push(user ? '/home' : '/sign-in'), [router, user]);
+  const leave = () => {
+    if (reduceMotion) {
+      go();
+      return;
+    }
+    leaving.set(
+      withTiming(1, { duration: 550, easing: Easing.out(Easing.cubic) }, (ok) => {
+        if (ok) runOnJS(go)();
+      }),
+    );
+  };
+  const leaveStyle = useAnimatedStyle(() => ({
+    opacity: 1 - leaving.value,
+    transform: [{ translateY: -24 * k * leaving.value }, { scale: 1 - 0.04 * leaving.value }],
+  }));
   const ready = reduceMotion || finished || frozen === 5;
 
   useEffect(() => {
@@ -93,12 +120,14 @@ export function IntroScreen() {
   const centered = (yKit: number) => height / 2 + (yKit - KIT_CENTER_Y) * k;
 
   const topBlobStyle = useAnimatedStyle(() => ({
+    opacity: 1 - leaving.value,
     transform: [
       { translateX: interpolate(stage.value, STAGES, topBlob.dx) * k },
       { translateY: interpolate(stage.value, STAGES, topBlob.dy) * k },
     ],
   }));
   const bottomBlobStyle = useAnimatedStyle(() => ({
+    opacity: 1 - leaving.value,
     transform: [
       { translateX: interpolate(stage.value, STAGES, bottomBlob.dx) * k },
       { translateY: interpolate(stage.value, STAGES, bottomBlob.dy) * k },
@@ -177,115 +206,117 @@ export function IntroScreen() {
 
   return (
     <ScreenBackground topBlobStyle={topBlobStyle} bottomBlobStyle={bottomBlobStyle}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {phones.map((p) => (
-          <PhoneMockup key={p.key} stage={stage} k={k} phone={p} />
-        ))}
-        <Animated.View
-          style={[
-            {
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              width: 412 * k,
-              height: 917 * k,
-              transformOrigin: `${ICONS_ORIGIN.x * k}px ${ICONS_ORIGIN.y * k}px`,
-            },
-            iconsStyle,
-          ]}
-        >
-          <Image
-            source={require('../../../assets/kit/kit-splash-icons.png')}
-            style={{ width: 412 * k, height: 917 * k }}
-          />
-        </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, leaveStyle]}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {phones.map((p) => (
+            <PhoneMockup key={p.key} stage={stage} k={k} phone={p} />
+          ))}
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: 412 * k,
+                height: 917 * k,
+                transformOrigin: `${ICONS_ORIGIN.x * k}px ${ICONS_ORIGIN.y * k}px`,
+              },
+              iconsStyle,
+            ]}
+          >
+            <Image
+              source={require('../../../assets/kit/kit-splash-icons.png')}
+              style={{ width: 412 * k, height: 917 * k }}
+            />
+          </Animated.View>
+
+          <Animated.View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel="Reyva"
+            style={[
+              {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: LOGO_WIDTH * k,
+                height: LOGO_HEIGHT * k,
+                transformOrigin: `${LOGO_R_CENTER * k}px ${(LOGO_HEIGHT / 2) * k}px`,
+              },
+              logoStyle,
+            ]}
+          >
+            <View
+              style={{
+                position: 'absolute',
+                left: LOGO_REST_LEFT * k,
+                top: 0,
+                width: (LOGO_WIDTH - LOGO_REST_LEFT) * k,
+                height: LOGO_HEIGHT * k,
+                overflow: 'hidden',
+              }}
+            >
+              <Animated.View style={restSlideStyle}>
+                <Image
+                  source={require('../../../assets/brand/reyva-logo-rest.png')}
+                  style={{
+                    position: 'absolute',
+                    left: -LOGO_REST_LEFT * k,
+                    width: LOGO_WIDTH * k,
+                    height: LOGO_HEIGHT * k,
+                  }}
+                />
+              </Animated.View>
+            </View>
+            <Image
+              source={require('../../../assets/brand/reyva-logo-r.png')}
+              style={{ position: 'absolute', width: LOGO_WIDTH * k, height: LOGO_HEIGHT * k }}
+            />
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: tagline.top * k,
+                height: tagline.height * k,
+                overflow: 'hidden',
+              },
+              taglineBoxStyle,
+            ]}
+          >
+            <Animated.View style={taglineInnerStyle}>
+              <GradientText
+                lines={['Swipe Right and', 'Match your vibe!']}
+                fontFamily={fonts.semiBold}
+                fontSize={tagline.fontSize * k}
+                width={tagline.width * k}
+                height={tagline.height * k}
+                gradient={gradients.tagline}
+                align="center"
+              />
+            </Animated.View>
+          </Animated.View>
+        </View>
 
         <Animated.View
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel="Reyva"
+          pointerEvents={ready ? 'box-none' : 'none'}
           style={[
             {
               position: 'absolute',
-              left: 0,
-              top: 0,
-              width: LOGO_WIDTH * k,
-              height: LOGO_HEIGHT * k,
-              transformOrigin: `${LOGO_R_CENTER * k}px ${(LOGO_HEIGHT / 2) * k}px`,
+              bottom: (cta.bottomGap - CTA_PAD) * k,
+              height: (cta.height + 2 * CTA_PAD) * k,
+              overflow: 'hidden',
             },
-            logoStyle,
+            ctaBoxStyle,
           ]}
         >
           <View
-            style={{
-              position: 'absolute',
-              left: LOGO_REST_LEFT * k,
-              top: 0,
-              width: (LOGO_WIDTH - LOGO_REST_LEFT) * k,
-              height: LOGO_HEIGHT * k,
-              overflow: 'hidden',
-            }}
-          >
-            <Animated.View style={restSlideStyle}>
-              <Image
-                source={require('../../../assets/brand/reyva-logo-rest.png')}
-                style={{
-                  position: 'absolute',
-                  left: -LOGO_REST_LEFT * k,
-                  width: LOGO_WIDTH * k,
-                  height: LOGO_HEIGHT * k,
-                }}
-              />
-            </Animated.View>
-          </View>
-          <Image
-            source={require('../../../assets/brand/reyva-logo-r.png')}
-            style={{ position: 'absolute', width: LOGO_WIDTH * k, height: LOGO_HEIGHT * k }}
+            style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 18 * k }}
           />
-        </Animated.View>
-
-        <Animated.View
-          style={[
-            {
-              position: 'absolute',
-              top: tagline.top * k,
-              height: tagline.height * k,
-              overflow: 'hidden',
-            },
-            taglineBoxStyle,
-          ]}
-        >
-          <Animated.View style={taglineInnerStyle}>
-            <GradientText
-              lines={['Swipe Right and', 'Match your vibe!']}
-              fontFamily={fonts.semiBold}
-              fontSize={tagline.fontSize * k}
-              width={tagline.width * k}
-              height={tagline.height * k}
-              gradient={gradients.tagline}
-              align="center"
-            />
+          <Animated.View style={ctaInnerStyle}>
+            <SlideCta label="Start Matching" onComplete={leave} />
           </Animated.View>
-        </Animated.View>
-      </View>
-
-      <Animated.View
-        pointerEvents={ready ? 'box-none' : 'none'}
-        style={[
-          {
-            position: 'absolute',
-            bottom: (cta.bottomGap - CTA_PAD) * k,
-            height: (cta.height + 2 * CTA_PAD) * k,
-            overflow: 'hidden',
-          },
-          ctaBoxStyle,
-        ]}
-      >
-        <View
-          style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 18 * k }}
-        />
-        <Animated.View style={ctaInnerStyle}>
-          <CtaButton label="Start Matching" onPress={() => router.push('/sign-in')} />
         </Animated.View>
       </Animated.View>
     </ScreenBackground>

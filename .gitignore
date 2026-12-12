@@ -43,3 +43,7 @@ yarn-error.*
 # web preview build
 dist-web/
 preview/
+
+# Firebase app configs (added locally / as EAS secrets)
+firebase/*.json
+firebase/*.plist

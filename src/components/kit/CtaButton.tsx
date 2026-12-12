@@ -7,12 +7,22 @@ import { ctaArrowSvg } from './icons';
 import { KitText } from './KitText';
 
 /** The kit's white pill call to action with the dark arrow square ("Start Matching"). */
-export function CtaButton({ label, onPress }: { label: string; onPress?: () => void }) {
+export function CtaButton({
+  label,
+  onPress,
+  disabled = false,
+}: {
+  label: string;
+  onPress?: () => void;
+  disabled?: boolean;
+}) {
   const s = useKitScale();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.shadow,
@@ -21,7 +31,7 @@ export function CtaButton({ label, onPress }: { label: string; onPress?: () => v
           height: s(58),
           borderRadius: s(18),
           boxShadow: `${s(2)}px ${s(12)}px ${s(42)}px 0px #00000026`,
-          opacity: pressed ? 0.9 : 1,
+          opacity: disabled ? 0.5 : pressed ? 0.9 : 1,
         },
       ]}
     >
