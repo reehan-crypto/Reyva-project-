@@ -30,11 +30,11 @@
         "expo-font",
         {
           "fonts": [
-            "./node_modules/@expo-google-fonts/poppins/400Regular/Poppins_400Regular.ttf",
-            "./node_modules/@expo-google-fonts/poppins/500Medium/Poppins_500Medium.ttf",
-            "./node_modules/@expo-google-fonts/poppins/600SemiBold/Poppins_600SemiBold.ttf",
-            "./node_modules/@expo-google-fonts/poppins/700Bold/Poppins_700Bold.ttf",
-            "./node_modules/@expo-google-fonts/poppins/800ExtraBold/Poppins_800ExtraBold.ttf"
+            "./assets/fonts/Poppins-Regular.ttf",
+            "./assets/fonts/Poppins-Medium.ttf",
+            "./assets/fonts/Poppins-SemiBold.ttf",
+            "./assets/fonts/Poppins-Bold.ttf",
+            "./assets/fonts/Poppins-Black.ttf"
           ]
         }
       ],

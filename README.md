@@ -28,6 +28,12 @@ npx eas-cli@latest build --profile development --platform android
 ## Structure
 
 - `src/app/` routes (Expo Router); every file is a screen
-- `src/theme/` colours, type and spacing taken from the UI kit
+- `src/theme/` colours, gradients, type and scaling taken from the UI kit (Figma, read-only)
+- `src/components/kit/` shared kit parts: screen background, Start Matching button, sign-in buttons, chips, profile action buttons, photo progress bars, Bio card, tab bar
+- `src/app/dev/` development-only preview screens that place kit parts at the kit's own coordinates, for side-by-side checks (`/dev/splash-parts`, `/dev/signin-parts`, `/dev/profile-parts`)
 - `assets/images/` app icon, Android adaptive icon layers, launch screen image
 - `assets/brand/` Reyva logo files
+- `assets/kit/` kit artwork with built-in shadows (blobs, tab bar, Google badge), exported at 1x/2x/3x
+- `assets/fonts/` Poppins, named by PostScript name so one family name works on iOS and Android
+
+Layouts are written in kit units (the kit frames are 412 × 917) and scaled to the screen width with `useKitScale()`.
