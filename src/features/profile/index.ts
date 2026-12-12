@@ -1,1 +1,1 @@
-export { ProfileScreen } from './ProfileScreen';
+export { ProfileDetails, ProfilePreview, ProfileScreen } from './ProfileScreen';

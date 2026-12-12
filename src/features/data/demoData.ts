@@ -235,28 +235,3 @@ export const DEMO_PEOPLE: UserProfile[] = [
 
 /** People who already liked every demo user, so liking them back makes a match in the preview. */
 export const DEMO_LIKES_YOU = new Set(['aisha', 'sara', 'putri', 'tanisha']);
-
-/** The signed-in demo user, until profile setup exists (milestone 8). */
-export function demoMe(uid: string): UserProfile {
-  return {
-    uid,
-    name: 'Demo user',
-    age: 27,
-    gender: 'man',
-    nationalities: ['MV'],
-    languages: ['dv', 'en'],
-    photos: [],
-    bio: '',
-    bioTags: [],
-    interests: ['coffee', 'Cats', 'R&B', 'Traveling', 'Snorkelling'],
-    aboutMe: [],
-    lookingFor: ['Long-term Relationship'],
-    location: DEMO_HOME,
-    showMe: 'women',
-    ageMin: 21,
-    ageMax: 35,
-    maxDistanceKm: 50,
-    nationalityPref: { mode: 'all' },
-    setupComplete: true,
-  };
-}

@@ -17,6 +17,18 @@ export interface AuthService {
   /** E.164 number, e.g. +447700900123. */
   sendPhoneCode: (phoneNumber: string) => Promise<PhoneConfirmation>;
   signOut: () => Promise<void>;
+  /**
+   * Deletes the sign-in account (the server then removes the person's data). Throws
+   * RecentLoginRequired when the provider wants a fresh sign-in first.
+   */
+  deleteAccount: () => Promise<void>;
+}
+
+/** Firebase asks for a recent sign-in before deleting an account. */
+export class RecentLoginRequired extends Error {
+  constructor() {
+    super('Please sign in again, then delete your account.');
+  }
 }
 
 /** Thrown when the user backs out of a provider's sign-in sheet. */

@@ -31,6 +31,8 @@ type Props = {
   profile: DeckProfile;
   /** The top card takes gestures; the one behind waits, slightly smaller. */
   isTop: boolean;
+  /** False for the Preview of your own profile: photos can be browsed, nothing swipes. */
+  swipeable?: boolean;
   photoIndex: number;
   onPhotoChange: (index: number) => void;
   /** A swipe or button asked from outside (the tray buttons); `n` makes repeats distinct. */
@@ -51,6 +53,7 @@ const FLING_VELOCITY = 800;
 export function SwipeCard({
   profile,
   isTop,
+  swipeable = true,
   photoIndex,
   onPhotoChange,
   command,
@@ -101,7 +104,7 @@ export function SwipeCard({
   }, [command]);
 
   const pan = Gesture.Pan()
-    .enabled(isTop)
+    .enabled(isTop && swipeable)
     .activeOffsetX([-12, 12])
     .failOffsetY([-14, 14])
     .onUpdate((e) => {

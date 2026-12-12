@@ -26,6 +26,11 @@ export interface Backend {
   onMatches(uid: string, cb: (matches: Match[]) => void): () => void;
   block(from: string, to: string): Promise<void>;
   report(from: string, to: string, reason: ReportReason, details?: string): Promise<void>;
+  /**
+   * Removes the person's data before their sign-in account is deleted. Firebase does this on the
+   * server when the account is deleted (onUserDeleted), so only the demo backend needs it.
+   */
+  deleteAccountData?(uid: string): Promise<void>;
   /** Demo only: forget swipes so the preview can be tried again. */
   resetDemo?(uid: string): Promise<void>;
 }

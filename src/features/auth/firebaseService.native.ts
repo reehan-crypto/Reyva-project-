@@ -1,4 +1,5 @@
 import {
+  deleteUser,
   FacebookAuthProvider,
   getAuth,
   GoogleAuthProvider,
@@ -11,7 +12,10 @@ import {
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import { AccessToken, LoginManager } from 'react-native-fbsdk-next';
 
-import { type AuthService, type AuthUser, SignInCancelled } from './types';
+import { type AuthService, type AuthUser, RecentLoginRequired, SignInCancelled } from './types';
+import { connectEmulatorsIfSet } from '../data/emulator';
+
+connectEmulatorsIfSet();
 
 GoogleSignin.configure({ webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID });
 
@@ -62,5 +66,18 @@ export const firebaseAuth: AuthService = {
     await GoogleSignin.signOut().catch(() => undefined);
     LoginManager.logOut();
     await signOut(getAuth());
+  },
+  async deleteAccount() {
+    const user = getAuth().currentUser;
+    if (!user) return;
+    try {
+      await deleteUser(user);
+    } catch (e) {
+      if ((e as { code?: string }).code === 'auth/requires-recent-login')
+        throw new RecentLoginRequired();
+      throw e;
+    }
+    await GoogleSignin.signOut().catch(() => undefined);
+    LoginManager.logOut();
   },
 };

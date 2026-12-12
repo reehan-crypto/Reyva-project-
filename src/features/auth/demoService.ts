@@ -58,4 +58,7 @@ export const demoAuth: AuthService = {
   async signOut() {
     await setUser(null);
   },
+  async deleteAccount() {
+    await setUser(null);
+  },
 };

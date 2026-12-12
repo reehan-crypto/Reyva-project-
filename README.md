@@ -74,6 +74,10 @@ backend (`src/features/data/demoBackend.ts`) with sample people that follows the
   (needs Java). To run the app against the emulators, start them with
   `npx firebase emulators:start` and set `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST` to the computer's
   address.
+- `functions/src/index.ts` also has `onUserDeleted`: deleting an account (My profile → Delete
+  account) removes the profile, birthday, photos, swipes, matches with their messages and blocks.
+- Profile setup (`src/features/setup`) is mandatory: Home and the other tabs redirect to it until
+  the profile is complete, and it resumes at the first unanswered step.
 - Going live: the project must be on the Blaze (pay as you go) plan, which Cloud Storage and
   Cloud Functions require; then `npx firebase deploy --only firestore,storage,functions`.
 
