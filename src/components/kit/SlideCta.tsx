@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   interpolate,
   runOnJS,
   useAnimatedStyle,
@@ -57,7 +58,8 @@ export function SlideCta({ label, onComplete }: { label: string; onComplete: () 
     .onEnd((e) => {
       const projected = x.value + (e.velocityX / s(1)) * 0.1;
       if (projected >= TRACK * DONE_AT) {
-        x.value = withSpring(TRACK, SPRING, (ok) => {
+        // Glide the rest of the way, then hand over to the screen transition.
+        x.value = withTiming(TRACK, { duration: 160, easing: Easing.out(Easing.quad) }, (ok) => {
           if (ok) runOnJS(finish)();
         });
       } else {

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { type Href, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,6 +9,16 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+
+import Animated, {
+  Easing,
+  interpolate,
+  type SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { GradientView, KitText, ScreenBackground, SocialButton } from '@/components/kit';
 import { colors, fonts, gradients, KIT_HEIGHT, useKitScale } from '@/theme';
@@ -49,6 +59,22 @@ export function SignInScreen() {
   const { termsAccepted } = useAuth();
   const [busy, setBusy] = useState<Provider | null>(null);
 
+  // Entrance after the splash eases out: the photo panel settles in from above, then the
+  // logo, tagline and buttons follow in a short cascade.
+  const reduceMotion = useReducedMotion();
+  const enter = useSharedValue(reduceMotion ? 1 : 0);
+  useEffect(() => {
+    if (!reduceMotion)
+      enter.value = withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic) });
+  }, [enter, reduceMotion]);
+  const panelIn = useRise(enter, 0, 0.55, -30);
+  const logoIn = useRise(enter, 0.15, 0.6, 0, 0.92);
+  const taglineIn = useRise(enter, 0.3, 0.7, 16);
+  const googleIn = useRise(enter, 0.45, 0.85, 24);
+  const facebookIn = useRise(enter, 0.52, 0.92, 24);
+  const phoneIn = useRise(enter, 0.6, 1, 24);
+  const legalIn = useRise(enter, 0.7, 1, 0);
+
   // Screen height in kit units. The bottom block (buttons, legal line) is anchored to the
   // bottom edge, the logo to the top; the tagline sits between them as in the kit.
   const hk = height / s(1);
@@ -86,8 +112,9 @@ export function SignInScreen() {
   return (
     <ScreenBackground blobs={false}>
       {/* Photo panel: 412 wide, rounded bottom corners, 4pt frame on the sides and bottom. */}
-      <View
+      <Animated.View
         style={[
+          panelIn,
           styles.panel,
           {
             height: s(panelBottom),
@@ -139,46 +166,65 @@ export function SignInScreen() {
           }}
         />
 
-        <Image
-          source={require('../../../assets/brand/reyva-logo.png')}
-          accessibilityLabel="Reyva"
-          style={{
-            position: 'absolute',
-            left: s(206 - LOGO_WIDTH / 2),
-            top: s(LOGO_CENTER_Y - LOGO_HEIGHT / 2),
-            width: s(LOGO_WIDTH),
-            height: s(LOGO_HEIGHT),
-          }}
-        />
-        <KitText
-          accessibilityRole="header"
-          style={{
-            position: 'absolute',
-            left: s(206.5 - TAGLINE.width / 2),
-            top: s(taglineTop),
-            width: s(TAGLINE.width),
-            fontFamily: fonts.black,
-            fontSize: s(TAGLINE.fontSize),
-            lineHeight: s(TAGLINE.fontSize * 1.3),
-            letterSpacing: s(2),
-            textAlign: 'center',
-            color: colors.yellow,
-          }}
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              left: s(206 - LOGO_WIDTH / 2),
+              top: s(LOGO_CENTER_Y - LOGO_HEIGHT / 2),
+              width: s(LOGO_WIDTH),
+              height: s(LOGO_HEIGHT),
+            },
+            logoIn,
+          ]}
         >
-          {'Swipe Right\nMatch Vibe!'}
-        </KitText>
+          <Image
+            source={require('../../../assets/brand/reyva-logo.png')}
+            accessibilityLabel="Reyva"
+            style={{ width: s(LOGO_WIDTH), height: s(LOGO_HEIGHT) }}
+          />
+        </Animated.View>
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              left: s(206.5 - TAGLINE.width / 2),
+              top: s(taglineTop),
+              width: s(TAGLINE.width),
+            },
+            taglineIn,
+          ]}
+        >
+          <KitText
+            accessibilityRole="header"
+            style={{
+              fontFamily: fonts.black,
+              fontSize: s(TAGLINE.fontSize),
+              lineHeight: s(TAGLINE.fontSize * 1.3),
+              letterSpacing: s(2),
+              textAlign: 'center',
+              color: colors.yellow,
+            }}
+          >
+            {'Swipe Right\nMatch Vibe!'}
+          </KitText>
+        </Animated.View>
 
         <View style={{ position: 'absolute', left: s(28), top: s(googleTop), gap: s(20) }}>
-          <SocialButton
-            provider="google"
-            disabled={busy !== null}
-            onPress={() => start('google')}
-          />
-          <SocialButton
-            provider="facebook"
-            disabled={busy !== null}
-            onPress={() => start('facebook')}
-          />
+          <Animated.View style={googleIn}>
+            <SocialButton
+              provider="google"
+              disabled={busy !== null}
+              onPress={() => start('google')}
+            />
+          </Animated.View>
+          <Animated.View style={facebookIn}>
+            <SocialButton
+              provider="facebook"
+              disabled={busy !== null}
+              onPress={() => start('facebook')}
+            />
+          </Animated.View>
         </View>
         {busy && (
           <ActivityIndicator
@@ -186,43 +232,53 @@ export function SignInScreen() {
             style={{ position: 'absolute', alignSelf: 'center', top: s(googleTop - 44) }}
           />
         )}
-      </View>
+      </Animated.View>
 
-      <View style={{ position: 'absolute', left: s(58.5), bottom: s(KIT_HEIGHT - 781 - 56) }}>
-        <SocialButton provider="phone" disabled={busy !== null} onPress={() => start('phone')} />
-      </View>
-
-      <KitText
-        style={{
-          position: 'absolute',
-          left: s(206 - 186),
-          width: s(372),
-          bottom: s(KIT_HEIGHT - 861 - 24),
-          fontFamily: fonts.medium,
-          fontSize: s(8),
-          lineHeight: s(12),
-          textAlign: 'center',
-          color: colors.legalText,
-        }}
+      <Animated.View
+        style={[{ position: 'absolute', left: s(58.5), bottom: s(KIT_HEIGHT - 781 - 56) }, phoneIn]}
       >
-        By signing up, you agree to our{' '}
+        <SocialButton provider="phone" disabled={busy !== null} onPress={() => start('phone')} />
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            left: s(206 - 186),
+            width: s(372),
+            bottom: s(KIT_HEIGHT - 861 - 24),
+          },
+          legalIn,
+        ]}
+      >
         <KitText
-          accessibilityRole="link"
-          onPress={() => router.push('/legal/terms')}
-          style={styles.link}
+          style={{
+            fontFamily: fonts.medium,
+            fontSize: s(8),
+            lineHeight: s(12),
+            textAlign: 'center',
+            color: colors.legalText,
+          }}
         >
-          Terms
+          By signing up, you agree to our{' '}
+          <KitText
+            accessibilityRole="link"
+            onPress={() => router.push('/legal/terms')}
+            style={styles.link}
+          >
+            Terms
+          </KitText>
+          . See how we use your data in our{' '}
+          <KitText
+            accessibilityRole="link"
+            onPress={() => router.push('/legal/privacy')}
+            style={styles.link}
+          >
+            Privacy Policy
+          </KitText>
+          .{'\n'}We never post to Facebook
         </KitText>
-        . See how we use your data in our{' '}
-        <KitText
-          accessibilityRole="link"
-          onPress={() => router.push('/legal/privacy')}
-          style={styles.link}
-        >
-          Privacy Policy
-        </KitText>
-        .{'\n'}We never post to Facebook
-      </KitText>
+      </Animated.View>
     </ScreenBackground>
   );
 }
@@ -239,3 +295,15 @@ const styles = StyleSheet.create({
   },
   link: { textDecorationLine: 'underline' },
 });
+
+/** Fade in (and rise by dy, or grow from scale) over [from, to] of the entrance. */
+function useRise(p: SharedValue<number>, from: number, to: number, dy: number, scale = 1) {
+  const s = useKitScale();
+  return useAnimatedStyle(() => {
+    const v = interpolate(p.value, [from, to], [0, 1], 'clamp');
+    return {
+      opacity: v,
+      transform: [{ translateY: (1 - v) * s(dy) }, { scale: scale + (1 - scale) * v }],
+    };
+  });
+}
