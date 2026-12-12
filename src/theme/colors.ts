@@ -23,8 +23,10 @@ export const colors = {
   facebook: '#1877F2',
   googleText: '#1C001C',
   legalText: '#B9B0C8', // brand muted
-  heading: '#22172A', // full profile section headings
-  chipBorder: '#878787',
-  recommendBorder: '#DBC3E6',
-  mutedText: '#767676', // Hide and Report
+  // Full profile on the night background: kit roles in the brand palette.
+  heading: '#F7F4FF', // section headings (kit #22172A on white)
+  chipOutlineText: '#F7F4FF', // outlined chips (kit #0D0543 on white)
+  chipBorder: '#B9B0C873', // kit #878787
+  recommendBorder: '#30263D', // kit #DBC3E6
+  mutedText: '#B9B0C8', // Hide and Report (kit #767676)
 } as const;

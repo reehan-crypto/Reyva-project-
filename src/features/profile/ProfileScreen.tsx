@@ -1,0 +1,195 @@
+import { useRef, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  BioCard,
+  Chip,
+  ChipGroup,
+  KitText,
+  type ProfileAction,
+  ScreenBackground,
+  TabBar,
+  type TabKey,
+} from '@/components/kit';
+import { colors, fonts, useKitScale } from '@/theme';
+
+import { SAMPLE_PROFILES } from './sampleProfiles';
+import { type SwipeDirection, SwipeCard } from './SwipeCard';
+
+type Props = {
+  /** Signs out (for now from the My profile tab, until the profile screens exist). */
+  onSignOut?: () => void;
+};
+
+/**
+ * Home: the kit's profile card with the full profile under it. Swipe right (or tap the heart)
+ * to like, left (or the cross) to pass, the star to super like. Shows the sample profiles in a
+ * loop until real profiles come from the backend.
+ */
+export function ProfileScreen({ onSignOut }: Props) {
+  const s = useKitScale();
+  const insets = useSafeAreaInsets();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [index, setIndex] = useState(0);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [command, setCommand] = useState<{ direction: SwipeDirection; n: number }>();
+  const progress = useSharedValue(0);
+
+  const count = SAMPLE_PROFILES.length;
+  const profile = SAMPLE_PROFILES[index % count];
+  const next = SAMPLE_PROFILES[(index + 1) % count];
+
+  const onSwiped = () => {
+    // Liking and matching are saved once the backend is in (phase 2).
+    progress.set(0);
+    setPhotoIndex(0);
+    setCommand(undefined);
+    setIndex((i) => i + 1);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const onAction = (action: ProfileAction) => {
+    const direction: SwipeDirection | undefined =
+      action === 'like'
+        ? 'right'
+        : action === 'pass'
+          ? 'left'
+          : action === 'star'
+            ? 'up'
+            : undefined;
+    if (direction) setCommand((c) => ({ direction, n: (c?.n ?? 0) + 1 }));
+  };
+
+  const onTab = (tab: TabKey) => {
+    if (tab !== 'profile' || !onSignOut) return;
+    if (Platform.OS === 'web') {
+      onSignOut();
+      return;
+    }
+    Alert.alert('Sign out?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: onSignOut },
+    ]);
+  };
+
+  const tabHeight = s(73) + insets.bottom;
+  return (
+    <ScreenBackground blobs={false}>
+      <ScrollView
+        ref={scroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingTop: insets.top + s(26),
+          paddingBottom: tabHeight + s(32),
+          paddingHorizontal: s(20),
+        }}
+      >
+        <View style={{ height: s(634) }}>
+          {/* The next card waits behind; keys keep each card's own motion when it moves up. */}
+          {next.id !== profile.id && (
+            <SwipeCard
+              key={`${next.id}-${index + 1}`}
+              profile={next}
+              isTop={false}
+              photoIndex={0}
+              onPhotoChange={() => {}}
+              onAction={() => {}}
+              onSwiped={() => {}}
+              progress={progress}
+            />
+          )}
+          <SwipeCard
+            key={`${profile.id}-${index}`}
+            profile={profile}
+            isTop
+            photoIndex={photoIndex}
+            onPhotoChange={setPhotoIndex}
+            command={command}
+            onAction={onAction}
+            onSwiped={onSwiped}
+            progress={progress}
+          />
+        </View>
+
+        <View style={{ marginTop: s(20) }}>
+          <BioCard bio={profile.bio} tags={profile.bioTags} />
+        </View>
+
+        <Section title="My Interest">
+          {profile.interests.map((i) => (
+            <Chip key={i.label} label={i.label} variant={i.shared ? 'selected' : 'outline'} />
+          ))}
+        </Section>
+        <Section title="About me">
+          {profile.aboutMe.map((t) => (
+            <Chip key={t} label={t} />
+          ))}
+        </Section>
+        <Section title="I am looking for">
+          {profile.lookingFor.map((t) => (
+            <Chip key={t} label={t} />
+          ))}
+        </Section>
+        <Section title="Languages">
+          {profile.languages.map((t) => (
+            <Chip key={t} label={t} />
+          ))}
+        </Section>
+
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.recommend,
+            {
+              marginTop: s(44),
+              marginHorizontal: s(16),
+              height: s(53),
+              borderRadius: s(14),
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <KitText style={[styles.recommendText, { fontSize: s(16), lineHeight: s(24) }]}>
+            Recommend to a friend
+          </KitText>
+        </Pressable>
+        <Pressable accessibilityRole="button" style={{ marginTop: s(8), alignSelf: 'center' }}>
+          <KitText style={[styles.hide, { fontSize: s(12), lineHeight: s(18) }]}>
+            Hide and Report
+          </KitText>
+        </Pressable>
+      </ScrollView>
+
+      <View style={styles.tabBar}>
+        <TabBar active="home" onPress={onTab} />
+      </View>
+    </ScreenBackground>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const s = useKitScale();
+  return (
+    <View style={{ marginTop: s(32) }}>
+      <KitText style={[styles.heading, { fontSize: s(18), lineHeight: s(27) }]}>{title}</KitText>
+      <View style={{ marginTop: s(8) }}>
+        <ChipGroup>{children}</ChipGroup>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { fontFamily: fonts.semiBold, color: colors.heading },
+  recommend: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.recommendBorder,
+  },
+  recommendText: { fontFamily: fonts.regular, color: colors.white },
+  hide: { fontFamily: fonts.regular, color: colors.mutedText },
+  tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+});

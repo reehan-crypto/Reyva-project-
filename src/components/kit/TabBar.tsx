@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
@@ -32,23 +31,22 @@ export function TabBar({ active, onPress }: { active: TabKey; onPress?: (tab: Ta
 
   return (
     <View style={{ height: s(73) + insets.bottom }} accessibilityRole="tablist">
-      {/* Background export includes its shadow: 504 × 165 around the 412 × 73 bar. */}
-      <Image
-        source={require('../../../assets/kit/kit-tab-bar-bg.png')}
-        style={{ position: 'absolute', left: s(-46), top: s(-46), width: s(504), height: s(165) }}
+      {/* The kit's bar (412 × 73, rounded top, soft shadow) on the night surface. */}
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          backgroundColor: colors.surface,
+          borderTopLeftRadius: s(20),
+          borderTopRightRadius: s(20),
+          borderTopWidth: 1,
+          borderColor: colors.border,
+          boxShadow: `0px ${s(-4)}px ${s(24)}px 0px #00000059`,
+        }}
       />
-      {insets.bottom > 0 && (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: s(73),
-            height: insets.bottom,
-            backgroundColor: colors.white,
-          }}
-        />
-      )}
       <View
         style={{
           position: 'absolute',
@@ -94,11 +92,11 @@ function TabIcon({ tab, size }: { tab: Exclude<TabKey, 'home'>; size: number }) 
     matches: tabMatchesSvg,
     chat: tabChatSvg,
     profile: tabProfileSvg,
-  }[tab];
+  }[tab].replaceAll('"black"', `"${colors.white}"`);
   return <SvgXml xml={xml} width={s(size)} height={s(size)} />;
 }
 
-/** The home icon is the kit's logo mark drawn in black (three rounded blocks). */
+/** The home icon is the kit's logo mark drawn in cloud white (three rounded blocks). */
 function HomeIcon() {
   const s = useKitScale();
   const r = s(1.765);
@@ -112,7 +110,7 @@ function HomeIcon() {
           top: 0,
           width: block,
           height: s(24),
-          backgroundColor: colors.black,
+          backgroundColor: colors.white,
           borderTopRightRadius: r,
           borderBottomRightRadius: r,
         }}
@@ -124,7 +122,7 @@ function HomeIcon() {
           top: 0,
           width: block,
           height: block,
-          backgroundColor: colors.black,
+          backgroundColor: colors.white,
           borderTopLeftRadius: r,
         }}
       />
@@ -135,7 +133,7 @@ function HomeIcon() {
           top: s(13.09),
           width: block,
           height: block,
-          backgroundColor: colors.black,
+          backgroundColor: colors.white,
           borderBottomLeftRadius: r,
         }}
       />
