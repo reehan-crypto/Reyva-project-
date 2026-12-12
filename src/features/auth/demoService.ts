@@ -1,14 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 import type { AuthService, AuthUser } from './types';
 
 const KEY = 'reyva.demoUser';
+// The web preview starts signed out on every load, so the sign-in screens can always be
+// reviewed; demo builds on a phone remember the session like the real app.
+const PERSIST = Platform.OS !== 'web';
 /** Code that verifies any number in demo mode. */
 export const DEMO_CODE = '123456';
 
 let current: AuthUser | null = null;
 const listeners = new Set<(u: AuthUser | null) => void>();
-const loaded = AsyncStorage.getItem(KEY)
+const loaded = (PERSIST ? AsyncStorage.getItem(KEY) : AsyncStorage.removeItem(KEY).then(() => null))
   .then((raw) => {
     current = raw ? (JSON.parse(raw) as AuthUser) : null;
   })
@@ -16,7 +20,7 @@ const loaded = AsyncStorage.getItem(KEY)
 
 async function setUser(user: AuthUser | null) {
   current = user;
-  if (user) await AsyncStorage.setItem(KEY, JSON.stringify(user));
+  if (user && PERSIST) await AsyncStorage.setItem(KEY, JSON.stringify(user));
   else await AsyncStorage.removeItem(KEY);
   listeners.forEach((l) => l(user));
   return user;
