@@ -24,6 +24,7 @@ import {
 } from '@/features/setup';
 import { colors, fonts, gradients, useKitScale } from '@/theme';
 
+import { CompleteProfileCard } from './CompleteProfileCard';
 import { RangeSlider } from './RangeSlider';
 
 const chevronSvg =
@@ -173,6 +174,7 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
             />
           </View>
         </View>
+        <CompleteProfileCard me={me} />
         <View
           style={{
             marginTop: s(28),
@@ -212,10 +214,6 @@ export function MatchPreferencesScreen({ me }: { me: UserProfile }) {
   const onSave = async () => {
     if (draft.nationalityPref.mode === 'only' && !draft.nationalityPref.nationalities.length) {
       setError('Pick at least one nationality, or choose Open to all.');
-      return;
-    }
-    if (!draft.languages.length) {
-      setError('Pick at least one language.');
       return;
     }
     setBusy(true);
@@ -284,15 +282,8 @@ export function EditProfileScreen({ me }: { me: UserProfile }) {
   const update = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const onSave = async () => {
-    const problem = !draft.name.trim()
-      ? 'Enter your first name.'
-      : draft.photos.length < 2
-        ? 'Add at least 2 photos.'
-        : !draft.nationalities.length
-          ? 'Pick at least one nationality.'
-          : !draft.interests.length
-            ? 'Pick at least one interest.'
-            : null;
+    // Only the name is required; photos and the rest are optional (explore-first onboarding).
+    const problem = !draft.name.trim() ? 'Enter your first name.' : null;
     if (problem) {
       setError(problem);
       return;

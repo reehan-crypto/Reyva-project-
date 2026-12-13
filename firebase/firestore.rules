@@ -19,8 +19,8 @@ service cloud.firestore {
           && p.age is number && p.age >= 18 && p.age <= 120
           && p.gender in ['woman', 'man', 'nonbinary']
           && p.showMe in ['women', 'men', 'everyone']
-          && strings(p.nationalities, 5) && p.nationalities.size() >= 1
-          && strings(p.languages, 10) && p.languages.size() >= 1
+          && strings(p.nationalities, 5)
+          && strings(p.languages, 10)
           && strings(p.photos, 6)
           && p.bio is string && p.bio.size() <= 500
           && strings(p.interests, 5)
@@ -28,7 +28,9 @@ service cloud.firestore {
           && p.maxDistanceKm is number && p.maxDistanceKm > 0
           && p.nationalityPref.mode in ['all', 'only']
           && (p.nationalityPref.mode == 'all' || strings(p.nationalityPref.nationalities, 50))
-          && p.setupComplete is bool;
+          && p.setupComplete is bool
+          // Shown on Home only with the basics and a photo (explore-first onboarding).
+          && p.visible == (p.setupComplete && p.photos.size() > 0);
       }
 
       // Birthday and other private details: owner only.
@@ -52,7 +54,10 @@ service cloud.firestore {
         && swipeId == request.auth.uid + '_' + request.resource.data.to
         && request.resource.data.from == request.auth.uid
         && request.resource.data.to != request.auth.uid
-        && request.resource.data.action in ['like', 'pass', 'star'];
+        && request.resource.data.action in ['like', 'pass', 'star']
+        // Liking needs a photo of your own; looking around and passing don't.
+        && (request.resource.data.action == 'pass'
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.photos.size() > 0);
     }
 
     // Matches are created by the onSwipe function only. The two people can read them, reset their

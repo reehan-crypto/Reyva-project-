@@ -10,7 +10,10 @@ import {
   type UserProfile,
 } from '../data/types';
 
-/** Answers collected during profile setup, saved after every step so setup can resume. */
+/**
+ * Answers collected during setup, saved after every change so setup can resume. Setup asks only
+ * the basics (explore-first onboarding, Reehan 2026-12-13); the rest is added from My profile.
+ */
 export type SetupDraft = {
   name: string;
   birthday: { day: string; month: string; year: string };
@@ -45,21 +48,6 @@ export const EMPTY_DRAFT: SetupDraft = {
   location: null,
 };
 
-export const STEPS = [
-  'name',
-  'birthday',
-  'about',
-  'nationality',
-  'languages',
-  'photos',
-  'interests',
-  'more',
-  'meet',
-  'location',
-] as const;
-export type StepKey = (typeof STEPS)[number];
-
-export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 6;
 export const MAX_INTERESTS = 5;
 
@@ -76,49 +64,35 @@ export function parseBirthday(b: SetupDraft['birthday']) {
   return { year, month, day };
 }
 
-/** Why a step can't be finished yet, or null when it can. Optional steps always pass. */
-export function stepProblem(step: StepKey, d: SetupDraft): string | null {
-  switch (step) {
-    case 'name':
-      return d.name.trim().length >= 1 ? null : 'Enter your first name.';
-    case 'birthday': {
-      const b = parseBirthday(d.birthday);
-      if (!b) return 'Enter a real date.';
-      return ageOn(b) >= MIN_AGE ? null : 'You must be 18 or older to use Reyva.';
-    }
-    case 'about':
-      return d.gender && d.showMe ? null : 'Choose both.';
-    case 'nationality':
-      return d.nationalities.length ? null : 'Pick at least one.';
-    case 'languages':
-      return d.languages.length ? null : 'Pick at least one.';
-    case 'photos':
-      return d.photos.length >= MIN_PHOTOS ? null : `Add at least ${MIN_PHOTOS} photos.`;
-    case 'interests':
-      return d.interests.length ? null : 'Pick at least one.';
-    case 'meet':
-      return d.nationalityPref.mode === 'all' || d.nationalityPref.nationalities.length
-        ? null
-        : 'Pick at least one nationality, or choose Open to all.';
-    default:
-      return null;
-  }
+/** Why the basics can't be finished yet, or null when they can. */
+export function basicsProblem(d: SetupDraft): string | null {
+  if (!d.name.trim()) return 'Enter your first name.';
+  const b = parseBirthday(d.birthday);
+  if (!b) return 'Enter your birthday.';
+  if (ageOn(b) < MIN_AGE) return 'You must be 18 or older to use Reyva.';
+  if (!d.gender || !d.showMe) return 'Choose who you are and who to show you.';
+  return null;
 }
 
-/** The first step that still needs an answer (the location step once the rest are done). */
-export function resumeStep(d: SetupDraft, saved?: StepKey): StepKey {
-  const missing = STEPS.find((s) => stepProblem(s, d) !== null);
-  if (missing) return saved && STEPS.indexOf(saved) < STEPS.indexOf(missing) ? saved : missing;
-  return saved ?? 'location';
+/** The birthday message to show while typing (only once a full year is in). */
+export function birthdayProblem(d: SetupDraft): string | null {
+  if (d.birthday.year.length !== 4) return null;
+  const b = parseBirthday(d.birthday);
+  if (!b) return 'Enter a real date.';
+  return ageOn(b) >= MIN_AGE ? null : 'You must be 18 or older to use Reyva.';
 }
 
-/** The finished profile, with sensible starting match preferences (changeable later). */
+/**
+ * The profile after the basics, with sensible starting match preferences (changeable later).
+ * Photos, nationality, languages and the rest start empty unless the draft has them.
+ */
 export function toProfile(
   uid: string,
   d: SetupDraft,
 ): { profile: UserProfile; birthday: { year: number; month: number; day: number } } {
   const birthday = parseBirthday(d.birthday);
-  if (!birthday || !d.gender || !d.showMe) throw new Error('Profile setup is not finished.');
+  if (!birthday || !d.gender || !d.showMe || basicsProblem(d))
+    throw new Error('Profile setup is not finished.');
   const age = ageOn(birthday);
   const height = Number(d.heightCm);
   const aboutMe = [

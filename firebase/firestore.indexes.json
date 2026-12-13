@@ -5,7 +5,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "setupComplete",
+          "fieldPath": "visible",
           "order": "ASCENDING"
         },
         {
@@ -23,7 +23,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "setupComplete",
+          "fieldPath": "visible",
           "order": "ASCENDING"
         },
         {

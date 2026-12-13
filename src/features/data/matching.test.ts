@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ageOn, buildDeck, compatible, mixNationalities, nationalityAllowed } from './matching';
+import {
+  ageOn,
+  buildDeck,
+  canLike,
+  compatible,
+  mixNationalities,
+  nationalityAllowed,
+} from './matching';
 import type { UserProfile } from './types';
 
 const MALE = { lat: 4.1755, lng: 73.5093, place: 'Malé' };
@@ -17,7 +24,7 @@ function person(uid: string, extra: Partial<UserProfile> = {}): UserProfile {
     gender: 'woman',
     nationalities: ['MV'],
     languages: ['en'],
-    photos: [],
+    photos: ['p1'],
     bio: '',
     bioTags: [],
     interests: [],
@@ -78,6 +85,29 @@ describe('compatible', () => {
   it('skips unfinished profiles and yourself', () => {
     assert.equal(compatible(me, person('a', { setupComplete: false })), false);
     assert.equal(compatible(me, { ...me }), false);
+  });
+  it('hides people without a photo; you can still see others without one yourself', () => {
+    assert.equal(compatible(me, person('a', { photos: [] })), false);
+    assert.equal(compatible({ ...me, photos: [] }, person('a')), true);
+    assert.equal(canLike({ photos: [] }), false);
+    assert.equal(canLike({ photos: ['p1'] }), true);
+  });
+  it('people without nationality or languages yet', () => {
+    const blank = { nationalities: [], languages: [] };
+    // Open to all: still shown. "Only" some nationalities: hidden until a nationality is added.
+    assert.equal(compatible(me, person('a', blank)), true);
+    assert.equal(
+      compatible(me, person('a', { nationalityPref: { mode: 'only', nationalities: ['MV'] } })),
+      true,
+    );
+    assert.equal(
+      compatible(
+        { ...me, ...blank },
+        person('a', { nationalityPref: { mode: 'only', nationalities: ['MV'] } }),
+      ),
+      false,
+    );
+    assert.equal(buildDeck({ ...me, ...blank }, [person('a')])[0].sharesLanguage, false);
   });
 });
 

@@ -20,6 +20,7 @@ import { SafetySheet } from '@/features/chat/SafetySheet';
 import { askOnce } from '@/features/notifications/PushRegistration';
 import {
   backend,
+  canLike,
   type DeckProfile,
   flagOf,
   languageName,
@@ -29,7 +30,12 @@ import {
 } from '@/features/data';
 import { colors, fonts, useKitScale } from '@/theme';
 
+import { holdLike, pendingLikes } from './pendingLikes';
+import { PhotoSheet } from './PhotoSheet';
 import { type SwipeDirection, SwipeCard } from './SwipeCard';
+
+/** The "Add a photo" sheet shows on the first photo-less Like of each app session. */
+let photoSheetShown = false;
 
 type Props = {
   /** The signed-in person: decides who appears and which interests are shared. */
@@ -54,6 +60,7 @@ export function ProfileScreen({ me, onTab }: Props) {
 
   const [deck, setDeck] = useState<DeckProfile[] | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [photoSheet, setPhotoSheet] = useState(false);
   const router = useRouter();
 
   // First visit after setup: the phone asks once whether Reyva may send notifications.
@@ -77,10 +84,11 @@ export function ProfileScreen({ me, onTab }: Props) {
   );
 
   const load = useCallback(() => {
-    backend
-      .loadDeck(me)
-      .then((d) => {
-        setDeck(d);
+    Promise.all([backend.loadDeck(me), pendingLikes(me.uid)])
+      .then(([d, held]) => {
+        // People liked before adding a photo are waiting to be sent: don't show them again.
+        const waiting = new Set(held.map((l) => l.to));
+        setDeck(d.filter((p) => !waiting.has(p.uid)));
         setIndex(0);
         setPhotoIndex(0);
       })
@@ -95,8 +103,17 @@ export function ProfileScreen({ me, onTab }: Props) {
     if (!profile) return;
     const action: SwipeAction =
       direction === 'right' ? 'like' : direction === 'left' ? 'pass' : 'star';
-    // Saved in the background; a like back turns into a match on the server.
-    backend.swipe(me.uid, profile.uid, action).catch(() => undefined);
+    if (action !== 'pass' && !canLike(me)) {
+      // No photo yet: the like is kept on the phone and sent once a photo is added.
+      holdLike(me.uid, { to: profile.uid, action }).catch(() => undefined);
+      if (!photoSheetShown) {
+        photoSheetShown = true;
+        setPhotoSheet(true);
+      }
+    } else {
+      // Saved in the background; a like back turns into a match on the server.
+      backend.swipe(me.uid, profile.uid, action).catch(() => undefined);
+    }
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
@@ -208,6 +225,14 @@ export function ProfileScreen({ me, onTab }: Props) {
           skip();
         }}
       />
+      <PhotoSheet
+        visible={photoSheet}
+        onClose={() => setPhotoSheet(false)}
+        onAddPhotos={() => {
+          setPhotoSheet(false);
+          router.push('/my-profile/edit');
+        }}
+      />
     </ScreenBackground>
   );
 }
@@ -233,37 +258,52 @@ export function ProfileDetails({
   const shared = new Set((viewer?.interests ?? []).map((i) => i.toLowerCase()));
   return (
     <>
-      <View style={{ marginTop: s(20) }}>
-        <BioCard bio={profile.bio} tags={profile.bioTags} />
-      </View>
+      {profile.bio || profile.bioTags.length ? (
+        <View style={{ marginTop: s(20) }}>
+          <BioCard bio={profile.bio} tags={profile.bioTags} />
+        </View>
+      ) : null}
 
-      <Section title="My Interest">
-        {profile.interests.map((i) => (
-          <Chip key={i} label={i} variant={shared.has(i.toLowerCase()) ? 'selected' : 'outline'} />
-        ))}
-      </Section>
-      <Section title="About me">
-        {profile.nationalities.map((n) => (
-          <Chip key={n} label={`${flagOf(n)} ${nationalityName(n)}`} />
-        ))}
-        {profile.aboutMe.map((t) => (
-          <Chip key={t} label={t} />
-        ))}
-      </Section>
-      <Section title="I am looking for">
-        {profile.lookingFor.map((t) => (
-          <Chip key={t} label={t} />
-        ))}
-      </Section>
-      <Section title="Languages">
-        {profile.languages.map((l) => (
-          <Chip
-            key={l}
-            label={languageName(l)}
-            variant={!!viewer?.languages.includes(l) ? 'selected' : 'outline'}
-          />
-        ))}
-      </Section>
+      {/* Sections someone hasn't filled in yet are left out. */}
+      {profile.interests.length ? (
+        <Section title="My Interest">
+          {profile.interests.map((i) => (
+            <Chip
+              key={i}
+              label={i}
+              variant={shared.has(i.toLowerCase()) ? 'selected' : 'outline'}
+            />
+          ))}
+        </Section>
+      ) : null}
+      {profile.nationalities.length || profile.aboutMe.length ? (
+        <Section title="About me">
+          {profile.nationalities.map((n) => (
+            <Chip key={n} label={`${flagOf(n)} ${nationalityName(n)}`} />
+          ))}
+          {profile.aboutMe.map((t) => (
+            <Chip key={t} label={t} />
+          ))}
+        </Section>
+      ) : null}
+      {profile.lookingFor.length ? (
+        <Section title="I am looking for">
+          {profile.lookingFor.map((t) => (
+            <Chip key={t} label={t} />
+          ))}
+        </Section>
+      ) : null}
+      {profile.languages.length ? (
+        <Section title="Languages">
+          {profile.languages.map((l) => (
+            <Chip
+              key={l}
+              label={languageName(l)}
+              variant={!!viewer?.languages.includes(l) ? 'selected' : 'outline'}
+            />
+          ))}
+        </Section>
+      ) : null}
 
       {actions ? (
         <>

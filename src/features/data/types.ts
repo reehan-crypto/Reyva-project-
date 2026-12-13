@@ -18,9 +18,9 @@ export type UserProfile = {
   name: string;
   age: number;
   gender: Gender;
-  /** ISO 3166-1 alpha-2 codes, one or more. */
+  /** ISO 3166-1 alpha-2 codes; empty until added in My profile. */
   nationalities: string[];
-  /** ISO 639-1 codes of the languages they want to chat in, one or more. */
+  /** ISO 639-1 codes of the languages they want to chat in; empty until added. */
   languages: string[];
   photos: PhotoSource[];
   bio: string;
@@ -36,6 +36,7 @@ export type UserProfile = {
   ageMax: number;
   maxDistanceKm: number;
   nationalityPref: NationalityPreference;
+  /** The basics are done (name, birthday, I am, Show me). Everything else can be added later. */
   setupComplete: boolean;
 };
 

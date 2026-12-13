@@ -6,7 +6,8 @@ import { type UserProfile, useProfile } from '@/features/data';
 
 /**
  * Wraps every screen of the main app: signed-out people go to sign-in, and anyone who hasn't
- * finished profile setup goes to setup (mandatory onboarding, Reehan 2026-12-12).
+ * done the basics (name, birthday, I am, Show me) goes to setup. Everything else is optional
+ * and added later from My profile (explore-first onboarding, Reehan 2026-12-13).
  */
 export function ProfileGate({ children }: { children: (profile: UserProfile) => React.ReactNode }) {
   const { user, loading } = useAuth();
