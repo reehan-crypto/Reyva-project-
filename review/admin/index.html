@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Reyva Admin · Discover</title>
+    <style>
+      :root {
+        --bg: #08060e;
+        --panel: #0f0b16;
+        --surface: #16111f;
+        --border: #30263d;
+        --text: #f7f4ff;
+        --muted: #b9b0c8;
+        --pink: #ff2b9d;
+        --violet: #8b2cff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      header b {
+        font-size: 17px;
+      }
+      header nav {
+        display: flex;
+        gap: 6px;
+        flex: 1;
+      }
+      header span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        border-radius: 10px;
+        padding: 8px 14px;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+      }
+      button.primary {
+        background: var(--violet);
+        border-color: var(--violet);
+      }
+      button.danger {
+        border-color: var(--pink);
+        color: var(--pink);
+      }
+      button.tab.on {
+        background: #241a33;
+        border-color: var(--violet);
+      }
+      button.small {
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      select,
+      input,
+      textarea {
+        font: inherit;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 10px;
+        width: 100%;
+      }
+      input[type='checkbox'] {
+        width: auto;
+      }
+      textarea {
+        min-height: 140px;
+        resize: vertical;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+        margin: 12px 0 4px;
+      }
+      .center {
+        max-width: 420px;
+        margin: 80px auto;
+        text-align: center;
+        color: var(--muted);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        min-height: calc(100vh - 58px);
+      }
+      .list {
+        border-right: 1px solid var(--border);
+        padding: 12px;
+        overflow: auto;
+      }
+      .item {
+        padding: 10px 12px;
+        border-radius: 10px;
+        margin-bottom: 6px;
+        cursor: pointer;
+        border: 1px solid transparent;
+      }
+      .item:hover {
+        background: var(--surface);
+      }
+      .item.on {
+        background: #241a33;
+        border-color: var(--violet);
+      }
+      .item small {
+        display: block;
+        color: var(--muted);
+      }
+      .detail {
+        padding: 20px 24px 60px;
+        max-width: 860px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 14px;
+      }
+      .three {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 0 14px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-top: 18px;
+      }
+      .images {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+      .images figure {
+        margin: 0;
+        width: 180px;
+      }
+      .images img {
+        width: 180px;
+        height: 110px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        display: block;
+      }
+      .images figcaption {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .pill {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        background: #ffffff14;
+        color: var(--muted);
+      }
+      .pill.live {
+        background: #8b2cff33;
+        color: #e6d4ff;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .error {
+        color: var(--pink);
+        margin-top: 10px;
+      }
+      .ok {
+        color: #7ee0a8;
+        margin-top: 10px;
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .person img {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+      .person span {
+        flex: 1;
+      }
+      h2 {
+        margin: 0 0 4px;
+        font-size: 22px;
+      }
+      h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>Reyva Admin</b>
+      <nav id="tabs"></nav>
+      <span id="who"></span>
+    </header>
+    <main id="app"><div class="center">Loading…</div></main>
+
+    <script type="module">
+      // Discover admin for the Reyva team, on Firebase Hosting at /admin/ (firebase deploy --only
+      // hosting). Only accounts with the admin claim (functions/: npm run admin -- add <email>) can
+      // create, edit, publish and remove activities and read suggestions: the Firestore and Storage
+      // rules enforce that, not this page.
+      // Cover images: this page shrinks them to at most 2048 px WebP before uploading; the
+      // onActivityImage function then makes the 1600 px WebP + 480 px thumbnail, strips metadata
+      // and adds them to the activity. Open with ?emulator=1 on localhost to use the emulators.
+      const V = '13.5.0';
+      const CDN = `https://www.gstatic.com/firebasejs/${V}`;
+      const { initializeApp } = await import(`${CDN}/firebase-app.js`);
+      const authMod = await import(`${CDN}/firebase-auth.js`);
+      const fs = await import(`${CDN}/firebase-firestore.js`);
+      const st = await import(`${CDN}/firebase-storage.js`);
+      const fn = await import(`${CDN}/firebase-functions.js`);
+
+      const emulator =
+        new URLSearchParams(location.search).has('emulator') &&
+        ['localhost', '127.0.0.1'].includes(location.hostname);
+      const config = emulator
+        ? { projectId: 'demo-reyva', apiKey: 'demo', storageBucket: 'demo-reyva.appspot.com' }
+        : await (await fetch('/__/firebase/init.json')).json();
+      const app = initializeApp(config);
+      const auth = authMod.getAuth(app);
+      const db = fs.getFirestore(app);
+      const storage = st.getStorage(app);
+      const functions = fn.getFunctions(app);
+      if (emulator) {
+        authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+        fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+        st.connectStorageEmulator(storage, '127.0.0.1', 9199);
+        fn.connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+      }
+
+      const CATEGORIES = [
+        ['community', 'Community'],
+        ['health-fitness', 'Health & Fitness'],
+        ['sports', 'Sports'],
+        ['helping-others', 'Helping Others'],
+      ];
+      const categoryLabel = (id) => CATEGORIES.find(([k]) => k === id)?.[1] ?? id;
+      const MAX_IMAGES = 3;
+      const MAX_ORIGINAL = 8 * 1024 * 1024;
+      const MAX_SIDE = 2048;
+
+      const $app = document.getElementById('app');
+      const $tabs = document.getElementById('tabs');
+      const el = (tag, props = {}, ...kids) => {
+        const n = Object.assign(document.createElement(tag), props);
+        for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
+        return n;
+      };
+      // replaceChildren without the null / false placeholders of optional parts.
+      const put = (node, ...kids) =>
+        node.replaceChildren(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+      const pad = (n) => String(n).padStart(2, '0');
+      // <input type="datetime-local"> works in the admin's own time zone.
+      const toLocal = (ms) => {
+        if (!ms) return '';
+        const d = new Date(ms);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+      const fromLocal = (v) => (v ? new Date(v).getTime() : NaN);
+      const when = (ms) =>
+        new Date(ms).toLocaleString(undefined, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+
+      let stops = [];
+      const stopAll = () => {
+        stops.forEach((s) => s());
+        stops = [];
+      };
+      let view = 'draft';
+      let selected = null;
+
+      // ---- Sign-in ----------------------------------------------------------------------------
+      authMod.onAuthStateChanged(auth, async (user) => {
+        stopAll();
+        put($tabs);
+        put(document.getElementById('who'));
+        if (!user) return showSignIn();
+        document
+          .getElementById('who')
+          .append(
+            `${user.email ?? ''} · `,
+            el('button', {
+              className: 'small',
+              textContent: 'Sign out',
+              onclick: () => authMod.signOut(auth),
+            }),
+          );
+        const { claims } = await user.getIdTokenResult(true);
+        if (claims.admin !== true) {
+          put(
+            $app,
+            el('div', {
+              className: 'center',
+              textContent:
+                "This account isn't a Reyva admin. Ask the team to add you, then sign out and in again.",
+            }),
+          );
+          return;
+        }
+        showTabs();
+        show();
+      });
+
+      function showSignIn() {
+        const box = el(
+          'div',
+          { className: 'center' },
+          el('p', { textContent: 'Sign in with your Reyva team Google account.' }),
+          el('button', {
+            className: 'primary',
+            textContent: 'Sign in with Google',
+            onclick: () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()),
+          }),
+        );
+        if (emulator) {
+          // Emulator only: email + password test accounts.
+          const email = el('input', { placeholder: 'Email', id: 'emu-email' });
+          const password = el('input', {
+            placeholder: 'Password',
+            type: 'password',
+            id: 'emu-password',
+          });
+          box.append(
+            el('p', { className: 'muted', textContent: 'Emulator: test account' }),
+            email,
+            el('div', { style: 'height:8px' }),
+            password,
+            el('div', { style: 'height:8px' }),
+            el('button', {
+              textContent: 'Sign in (emulator)',
+              onclick: () => authMod.signInWithEmailAndPassword(auth, email.value, password.value),
+            }),
+          );
+        }
+        put($app, box);
+      }
+
+      function showTabs() {
+        const tabs = [
+          ['draft', 'Drafts'],
+          ['published', 'Published'],
+          ['ended', 'Ended'],
+          ['suggestions', 'Suggestions'],
+        ];
+        put(
+          $tabs,
+          ...tabs.map(([key, label]) =>
+            el('button', {
+              className: `tab small${view === key ? ' on' : ''}`,
+              textContent: label,
+              onclick: () => {
+                view = key;
+                selected = null;
+                showTabs();
+                show();
+              },
+            }),
+          ),
+        );
+      }
+
+      function show() {
+        stopAll();
+        if (view === 'suggestions') showSuggestions();
+        else showActivities();
+      }
+
+      // ---- Activities -------------------------------------------------------------------------
+      function showActivities() {
+        const list = el('div', { className: 'list' });
+        const detail = el('div', { className: 'detail' });
+        put($app, el('div', { className: 'layout' }, list, detail));
+        if (selected) openEditor(detail, selected);
+        else
+          detail.append(
+            el('p', { className: 'muted', textContent: 'Pick an activity, or start a new one.' }),
+          );
+
+        const q = fs.query(fs.collection(db, 'activities'), fs.orderBy('startsAt'));
+        stops.push(
+          fs.onSnapshot(q, (snap) => {
+            const now = Date.now();
+            const docs = snap.docs.filter((d) => {
+              const a = d.data();
+              if (view === 'ended') return a.endsAt <= now;
+              return a.endsAt > now && a.status === view;
+            });
+            put(
+              list,
+              el('button', {
+                className: 'primary',
+                style: 'width:100%;margin-bottom:12px',
+                textContent: '+ New activity',
+                onclick: () => {
+                  selected = { id: fs.doc(fs.collection(db, 'activities')).id, isNew: true };
+                  showActivities();
+                },
+              }),
+              ...(docs.length
+                ? docs.map((d) => {
+                    const a = d.data();
+                    return el(
+                      'div',
+                      {
+                        className: `item${selected?.id === d.id ? ' on' : ''}`,
+                        onclick: () => {
+                          selected = { id: d.id };
+                          showActivities();
+                        },
+                      },
+                      el('b', { textContent: a.title }),
+                      el('small', {
+                        textContent: `${when(a.startsAt)} · ${a.participantCount} going${a.capacity ? ` of ${a.capacity}` : ''}`,
+                      }),
+                    );
+                  })
+                : [el('p', { className: 'muted', textContent: 'Nothing here.' })]),
+            );
+          }),
+        );
+      }
+
+      function field(label, input) {
+        return el('div', {}, el('label', { textContent: label, htmlFor: input.id }), input);
+      }
+
+      function openEditor(detail, sel) {
+        const ref = fs.doc(db, 'activities', sel.id);
+        const prefill = sel.prefill ?? {};
+        const f = {
+          title: el('input', { id: 'f-title', maxLength: 80, value: prefill.title ?? '' }),
+          description: el('textarea', {
+            id: 'f-description',
+            maxLength: 4000,
+            value: prefill.description ?? '',
+          }),
+          category: el(
+            'select',
+            { id: 'f-category' },
+            ...CATEGORIES.map(([v, l]) => el('option', { value: v, textContent: l })),
+          ),
+          place: el('input', { id: 'f-place', placeholder: 'e.g. Hulhumalé Beach' }),
+          address: el('input', {
+            id: 'f-address',
+            placeholder: 'Optional, e.g. near the Central Park entrance',
+          }),
+          start: el('input', { id: 'f-start', type: 'datetime-local' }),
+          end: el('input', { id: 'f-end', type: 'datetime-local' }),
+          joinBy: el('input', { id: 'f-joinby', type: 'datetime-local' }),
+          capacity: el('input', {
+            id: 'f-capacity',
+            type: 'number',
+            min: 1,
+            placeholder: 'No limit',
+          }),
+          organiser: el('input', { id: 'f-organiser', value: 'Reyva Community Team' }),
+          about: el('input', {
+            id: 'f-about',
+            placeholder: 'One line about the organiser (optional)',
+          }),
+          featured: el('input', { id: 'f-featured', type: 'checkbox' }),
+        };
+        if (prefill.category) f.category.value = prefill.category;
+        const status = el('span', {
+          className: 'pill',
+          textContent: sel.isNew ? 'New draft' : '…',
+        });
+        const message = el('div');
+        const say = (text, ok = false) =>
+          message.replaceChildren(el('div', { className: ok ? 'ok' : 'error', textContent: text }));
+        const imagesBox = el('div');
+        const peopleBox = el('div');
+        let current = null;
+
+        const buttons = el('div', { className: 'row', style: 'margin-top:18px' });
+        put(
+          detail,
+          el(
+            'div',
+            { className: 'row' },
+            el('h2', { textContent: sel.isNew ? 'New activity' : 'Edit activity' }),
+            status,
+          ),
+          prefill.from
+            ? el('p', { className: 'muted', textContent: `From a suggestion by ${prefill.from}.` })
+            : null,
+          field('Title', f.title),
+          field('Description', f.description),
+          el(
+            'div',
+            { className: 'two' },
+            field('Category', f.category),
+            field('Max people', f.capacity),
+          ),
+          el('div', { className: 'two' }, field('Place', f.place), field('Address', f.address)),
+          el(
+            'div',
+            { className: 'three' },
+            field('Starts', f.start),
+            field('Ends', f.end),
+            field('Join by', f.joinBy),
+          ),
+          el(
+            'div',
+            { className: 'two' },
+            field('Organiser', f.organiser),
+            field('About the organiser', f.about),
+          ),
+          el(
+            'label',
+            { className: 'row', style: 'color:var(--text)' },
+            f.featured,
+            'Show in Featured',
+          ),
+          buttons,
+          message,
+          imagesBox,
+          peopleBox,
+        );
+
+        function read() {
+          const startsAt = fromLocal(f.start.value);
+          const endsAt = fromLocal(f.end.value);
+          const joinBy = f.joinBy.value ? fromLocal(f.joinBy.value) : startsAt;
+          const cap = f.capacity.value.trim();
+          return {
+            title: f.title.value.trim(),
+            description: f.description.value.trim(),
+            category: f.category.value,
+            location: {
+              name: f.place.value.trim(),
+              ...(f.address.value.trim() ? { address: f.address.value.trim() } : {}),
+            },
+            startsAt,
+            endsAt,
+            joinBy,
+            capacity: cap ? Math.floor(Number(cap)) : null,
+            organiser: {
+              ...(current?.organiser ?? {}),
+              name: f.organiser.value.trim(),
+              ...(f.about.value.trim() ? { about: f.about.value.trim() } : { about: '' }),
+            },
+            featured: f.featured.checked,
+          };
+        }
+
+        function problem(a, publishing) {
+          if (a.title.length < 3) return 'Give it a title (3+ characters).';
+          if (!a.location.name) return 'Add the place.';
+          if (!Number.isFinite(a.startsAt) || !Number.isFinite(a.endsAt))
+            return 'Add the start and end time.';
+          if (a.endsAt <= a.startsAt) return 'The end must be after the start.';
+          if (!Number.isFinite(a.joinBy) || a.joinBy > a.startsAt)
+            return 'Join by must be before the start.';
+          if (a.capacity !== null && !(a.capacity >= 1))
+            return 'Max people must be 1 or more (or empty for no limit).';
+          if (a.capacity !== null && current && a.capacity < current.participantCount)
+            return `${current.participantCount} people already joined: max people can't be lower.`;
+          if (!a.organiser.name) return 'Add the organiser.';
+          if (publishing && !(current?.images?.length > 0))
+            return 'Add at least one cover image before publishing.';
+          if (publishing && a.description.length < 10)
+            return 'Add a description before publishing.';
+          return null;
+        }
+
+        async function save(status) {
+          const a = read();
+          const p = problem(a, status === 'published');
+          if (p) return say(p);
+          try {
+            if (!current) {
+              await fs.setDoc(ref, {
+                ...a,
+                images: [],
+                status: 'draft',
+                participantCount: 0,
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+              });
+              selected = { id: sel.id };
+            } else {
+              await fs.updateDoc(ref, { ...a, status, updatedAt: Date.now() });
+            }
+            say(status === 'published' ? 'Published. It shows in Discover now.' : 'Saved.', true);
+          } catch (e) {
+            say(`Couldn't save: ${e.message}`);
+          }
+        }
+
+        function renderButtons() {
+          const live = current?.status === 'published';
+          put(
+            buttons,
+            el('button', {
+              textContent: live ? 'Save changes' : 'Save draft',
+              onclick: () => save(live ? 'published' : 'draft'),
+            }),
+            current && !live
+              ? el('button', {
+                  className: 'primary',
+                  textContent: 'Publish',
+                  onclick: () => save('published'),
+                })
+              : null,
+            live
+              ? el('button', {
+                  textContent: 'Unpublish',
+                  onclick: async () => {
+                    await fs.updateDoc(ref, { status: 'draft', updatedAt: Date.now() });
+                    say('Unpublished. Hidden from Discover; joins are kept.', true);
+                  },
+                })
+              : null,
+            current
+              ? el('button', {
+                  className: 'danger',
+                  textContent: 'Remove',
+                  onclick: async () => {
+                    if (
+                      !confirm(
+                        `Remove “${current.title}”? Its images and the list of people going are deleted.`,
+                      )
+                    )
+                      return;
+                    await fs.deleteDoc(ref);
+                    selected = null;
+                    showActivities();
+                  },
+                })
+              : null,
+          );
+        }
+
+        function fill(a) {
+          f.title.value = a.title;
+          f.description.value = a.description ?? '';
+          f.category.value = a.category;
+          f.place.value = a.location?.name ?? '';
+          f.address.value = a.location?.address ?? '';
+          f.start.value = toLocal(a.startsAt);
+          f.end.value = toLocal(a.endsAt);
+          f.joinBy.value = toLocal(a.joinBy);
+          f.capacity.value = a.capacity ?? '';
+          f.organiser.value = a.organiser?.name ?? '';
+          f.about.value = a.organiser?.about ?? '';
+          f.featured.checked = a.featured === true;
+        }
+
+        // ---- Images ----
+        async function shrink(file) {
+          if (!/^image\/(jpeg|png|webp)$/.test(file.type))
+            throw new Error(`${file.name}: use a JPEG, PNG or WebP photo (no videos or GIFs).`);
+          if (file.size > MAX_ORIGINAL)
+            throw new Error(`${file.name} is over 8 MB. Pick a smaller photo.`);
+          const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+          const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+          const canvas = el('canvas', {
+            width: Math.round(bitmap.width * scale),
+            height: Math.round(bitmap.height * scale),
+          });
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.9));
+          if (!blob || blob.type !== 'image/webp')
+            throw new Error('This browser cannot convert images. Use Chrome, Edge or Firefox.');
+          return blob;
+        }
+
+        async function upload(files, organiser = false) {
+          const room = organiser ? 1 : MAX_IMAGES - (current?.images?.length ?? 0);
+          const list = [...files].slice(0, room);
+          if (!list.length) return say(`Up to ${MAX_IMAGES} cover images per activity.`);
+          for (const file of list) {
+            try {
+              const blob = await shrink(file);
+              const name = `${organiser ? 'organiser' : 'cover'}-${Date.now()}.webp`;
+              await st.uploadBytes(st.ref(storage, `activities/${sel.id}/uploads/${name}`), blob, {
+                contentType: 'image/webp',
+              });
+              say('Uploaded. Processing…', true);
+            } catch (e) {
+              say(e.message);
+            }
+          }
+        }
+
+        function renderImages(a) {
+          const images = a?.images ?? [];
+          const move = (i, d) => {
+            const next = [...images];
+            [next[i], next[i + d]] = [next[i + d], next[i]];
+            fs.updateDoc(ref, { images: next, updatedAt: Date.now() });
+          };
+          const remove = (i) => {
+            if (a.status === 'published' && images.length === 1)
+              return say('A published activity needs a cover. Add another first, or unpublish.');
+            fs.updateDoc(ref, { images: images.filter((_, j) => j !== i), updatedAt: Date.now() });
+          };
+          const input = el('input', {
+            type: 'file',
+            accept: 'image/jpeg,image/png,image/webp',
+            multiple: true,
+            id: 'f-images',
+            style: 'display:none',
+          });
+          input.onchange = () => upload(input.files).then(() => (input.value = ''));
+          const orgInput = el('input', {
+            type: 'file',
+            accept: 'image/jpeg,image/png,image/webp',
+            id: 'f-organiser-photo',
+            style: 'display:none',
+          });
+          orgInput.onchange = () => upload(orgInput.files, true).then(() => (orgInput.value = ''));
+          put(
+            imagesBox,
+            el(
+              'div',
+              { className: 'card' },
+              el('h3', { textContent: `Cover images (${images.length} of ${MAX_IMAGES})` }),
+              el('p', {
+                className: 'muted',
+                textContent:
+                  'First image is the main cover. JPEG, PNG or WebP up to 8 MB; resized and converted to WebP automatically. No videos.',
+              }),
+              a
+                ? el(
+                    'div',
+                    { className: 'images' },
+                    ...images.map((img, i) =>
+                      el(
+                        'figure',
+                        {},
+                        el('img', { src: img.thumb, alt: `Cover ${i + 1}` }),
+                        el(
+                          'figcaption',
+                          {},
+                          el('button', {
+                            className: 'small',
+                            textContent: '←',
+                            disabled: i === 0,
+                            onclick: () => move(i, -1),
+                          }),
+                          el('button', {
+                            className: 'small',
+                            textContent: '→',
+                            disabled: i === images.length - 1,
+                            onclick: () => move(i, 1),
+                          }),
+                          el('button', {
+                            className: 'small danger',
+                            textContent: 'Remove',
+                            onclick: () => remove(i),
+                          }),
+                        ),
+                      ),
+                    ),
+                  )
+                : el('p', {
+                    className: 'muted',
+                    textContent: 'Save the draft first, then add images.',
+                  }),
+              a && images.length < MAX_IMAGES
+                ? el(
+                    'div',
+                    { className: 'row', style: 'margin-top:10px' },
+                    input,
+                    el('button', { textContent: '+ Add images', onclick: () => input.click() }),
+                  )
+                : null,
+              a
+                ? el(
+                    'div',
+                    { className: 'row', style: 'margin-top:14px' },
+                    a.organiser?.photo
+                      ? el('img', {
+                          src: a.organiser.photo,
+                          alt: 'Organiser photo',
+                          style: 'width:40px;height:40px;border-radius:50%',
+                        })
+                      : null,
+                    orgInput,
+                    el('button', {
+                      className: 'small',
+                      textContent: a.organiser?.photo
+                        ? 'Change organiser photo'
+                        : 'Add organiser photo (optional)',
+                      onclick: () => orgInput.click(),
+                    }),
+                  )
+                : null,
+            ),
+          );
+        }
+
+        // ---- Participants ----
+        function renderPeople(a) {
+          if (!a) return put(peopleBox);
+          const box = el(
+            'div',
+            { className: 'card' },
+            el('h3', {
+              textContent: `Going (${a.participantCount}${a.capacity ? ` of ${a.capacity}` : ''})`,
+            }),
+          );
+          put(peopleBox, box);
+          const stop = fs.onSnapshot(
+            fs.query(
+              fs.collection(db, 'activities', sel.id, 'participants'),
+              fs.orderBy('joinedAt', 'desc'),
+            ),
+            (snap) => {
+              put(
+                box,
+                el('h3', {
+                  textContent: `Going (${a.participantCount}${a.capacity ? ` of ${a.capacity}` : ''})`,
+                }),
+                ...(snap.empty
+                  ? [el('p', { className: 'muted', textContent: 'Nobody yet.' })]
+                  : snap.docs.map((d) => {
+                      const p = d.data();
+                      return el(
+                        'div',
+                        { className: 'person' },
+                        p.photo ? el('img', { src: p.photo, alt: '' }) : null,
+                        el('span', {
+                          textContent: `${p.name}${p.age ? `, ${p.age}` : ''}${p.verified ? ' ✓' : ''} · joined ${when(p.joinedAt)}`,
+                        }),
+                        el('button', {
+                          className: 'small danger',
+                          textContent: 'Remove',
+                          onclick: async () => {
+                            if (!confirm(`Remove ${p.name} from this activity?`)) return;
+                            try {
+                              await fn.httpsCallable(
+                                functions,
+                                'adminRemoveParticipant',
+                              )({ id: sel.id, uid: d.id });
+                            } catch (e) {
+                              say(`Couldn't remove: ${e.message}`);
+                            }
+                          },
+                        }),
+                      );
+                    })),
+              );
+            },
+          );
+          peopleStop?.();
+          peopleStop = stop;
+        }
+        let peopleStop = null;
+        stops.push(() => peopleStop?.());
+
+        let filled = false;
+        stops.push(
+          fs.onSnapshot(ref, (snap) => {
+            current = snap.exists() ? snap.data() : null;
+            if (current && !filled) {
+              fill(current);
+              filled = true;
+            }
+            status.textContent = !current
+              ? 'New draft'
+              : current.status === 'published'
+                ? 'Published'
+                : 'Draft';
+            status.className = `pill${current?.status === 'published' ? ' live' : ''}`;
+            renderButtons();
+            renderImages(current);
+            if (
+              current &&
+              (!peopleBox.firstChild ||
+                peopleBox.dataset.count !== String(current.participantCount))
+            ) {
+              peopleBox.dataset.count = String(current.participantCount);
+              renderPeople(current);
+            }
+          }),
+        );
+      }
+
+      // ---- Suggestions ------------------------------------------------------------------------
+      function showSuggestions() {
+        const box = el(
+          'div',
+          { className: 'detail' },
+          el('h2', { textContent: 'Suggestions' }),
+          el('p', {
+            className: 'muted',
+            textContent:
+              'Ideas from members, newest first. Members can’t publish; turn a good idea into a draft.',
+          }),
+        );
+        const list = el('div');
+        box.append(list);
+        put($app, box);
+        const q = fs.query(
+          fs.collection(db, 'suggestions'),
+          fs.orderBy('createdAt', 'desc'),
+          fs.limit(200),
+        );
+        stops.push(
+          fs.onSnapshot(q, (snap) => {
+            const docs = [...snap.docs].sort(
+              (a, b) => Number(a.data().reviewed) - Number(b.data().reviewed),
+            );
+            put(
+              list,
+              ...(docs.length
+                ? docs.map((d) => {
+                    const s = d.data();
+                    return el(
+                      'div',
+                      { className: 'card', style: s.reviewed ? 'opacity:.6' : '' },
+                      el(
+                        'div',
+                        { className: 'row' },
+                        el('h3', { textContent: s.title, style: 'flex:1;margin:0' }),
+                        s.category
+                          ? el('span', {
+                              className: 'pill',
+                              textContent: categoryLabel(s.category),
+                            })
+                          : null,
+                        s.reviewed
+                          ? el('span', { className: 'pill', textContent: 'Reviewed' })
+                          : null,
+                      ),
+                      el('p', { textContent: s.description }),
+                      s.whenWhere
+                        ? el('p', { className: 'muted', textContent: `When/where: ${s.whenWhere}` })
+                        : null,
+                      el('p', {
+                        className: 'muted',
+                        textContent: `${s.name || 'A member'} · ${when(s.createdAt)}`,
+                      }),
+                      el(
+                        'div',
+                        { className: 'row' },
+                        el('button', {
+                          className: 'primary small',
+                          textContent: 'Create draft from this',
+                          onclick: () => {
+                            view = 'draft';
+                            selected = {
+                              id: fs.doc(fs.collection(db, 'activities')).id,
+                              isNew: true,
+                              prefill: {
+                                title: s.title,
+                                description: s.description,
+                                category: s.category,
+                                from: s.name || 'a member',
+                              },
+                            };
+                            fs.updateDoc(d.ref, { reviewed: true });
+                            showTabs();
+                            show();
+                          },
+                        }),
+                        s.reviewed
+                          ? null
+                          : el('button', {
+                              className: 'small',
+                              textContent: 'Mark reviewed',
+                              onclick: () => fs.updateDoc(d.ref, { reviewed: true }),
+                            }),
+                        el('button', {
+                          className: 'small danger',
+                          textContent: 'Delete',
+                          onclick: () => confirm('Delete this suggestion?') && fs.deleteDoc(d.ref),
+                        }),
+                      ),
+                    );
+                  })
+                : [el('p', { className: 'muted', textContent: 'No suggestions yet.' })]),
+            );
+          }),
+        );
+      }
+    </script>
+  </body>
+</html>

@@ -8,6 +8,8 @@ service cloud.firestore {
     function strings(list, max) { return list is list && list.size() <= max; }
     // Reyva team members who review ID verification (custom claim set by functions/scripts).
     function reviewer() { return signedIn() && request.auth.token.get('reviewer', false) == true; }
+    // Reyva team members who publish Discover activities (custom claim, `npm run admin`).
+    function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
 
     // Public profile. Anyone signed in may read; only the owner writes, with sane values.
     match /users/{uid} {
@@ -139,6 +141,52 @@ service cloud.firestore {
           && (v.files.size() == 1 || v.files[1].matches('verification/' + uid + '/[^/]+'))
           && v.submittedAt == request.time;
       }
+    }
+
+    // Discover activities. Members read published ones; only admins create, edit and remove.
+    // Joining and leaving go through functions (joinActivity / leaveActivity), which keep
+    // participantCount exact, so nobody writes participants or the count from the app.
+    match /activities/{id} {
+      allow read: if admin() || (signedIn() && resource.data.status == 'published');
+      allow create: if admin() && validActivity(request.resource.data)
+        && request.resource.data.participantCount == 0;
+      allow update: if admin() && validActivity(request.resource.data)
+        && request.resource.data.participantCount == resource.data.participantCount;
+      allow delete: if admin();
+
+      function validActivity(a) {
+        return a.keys().hasOnly(['title', 'description', 'category', 'location', 'startsAt',
+            'endsAt', 'joinBy', 'capacity', 'organiser', 'images', 'featured', 'status',
+            'participantCount', 'createdAt', 'updatedAt'])
+          && a.title is string && a.title.size() >= 3 && a.title.size() <= 80
+          && a.description is string && a.description.size() <= 4000
+          && a.category in ['community', 'health-fitness', 'sports', 'helping-others']
+          && a.location.name is string && a.location.name.size() > 0
+          && a.startsAt is number && a.endsAt is number && a.joinBy is number
+          && a.endsAt > a.startsAt && a.joinBy <= a.startsAt
+          && (a.capacity == null || (a.capacity is int && a.capacity >= 1
+            && a.capacity >= a.participantCount))
+          && a.organiser.name is string && a.organiser.name.size() > 0
+          && a.images is list && a.images.size() <= 3
+          && a.featured is bool
+          && a.status in ['draft', 'published']
+          // Published activities need a cover image.
+          && (a.status == 'draft' || a.images.size() >= 1);
+      }
+
+      match /participants/{uid} {
+        allow read: if admin()
+          || (signedIn() && get(/databases/$(database)/documents/activities/$(id)).data.status
+            == 'published');
+      }
+    }
+
+    // Activity ideas from members (sent by the suggestActivity function); admins review them.
+    match /suggestions/{id} {
+      allow read: if admin();
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reviewed']);
+      allow delete: if admin();
     }
 
     // Reports go to the Reyva team; the reporter can file but not read them.

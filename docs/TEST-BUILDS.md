@@ -23,6 +23,11 @@ files: they are listed in `.gitignore`.
    Download `GoogleService-Info.plist` and `google-services.json` and put them in `firebase/`.
 4. Deploy the rules, indexes and functions:
    `npx firebase deploy --only firestore,storage,functions --project <project-id>`.
+5. Team pages (Firebase Hosting): `npx firebase deploy --only hosting --project <project-id>`.
+   ID review is at `/`, the Discover admin at `/admin/`. Add Google accounts from `functions/`
+   with a service account key: `GOOGLE_APPLICATION_CREDENTIALS=key.json npm run admin -- add
+   someone@example.com` (Discover admins) or `npm run reviewer -- add …` (ID reviewers). They
+   sign out and in again on the page for it to apply.
 
 ## 3. Expo project
 

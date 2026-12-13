@@ -1,5 +1,6 @@
 import { connectAuthEmulator, getAuth } from '@react-native-firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from '@react-native-firebase/firestore';
+import { connectFunctionsEmulator, getFunctions } from '@react-native-firebase/functions';
 import { connectStorageEmulator, getStorage } from '@react-native-firebase/storage';
 
 let connected = false;
@@ -16,4 +17,5 @@ export function connectEmulatorsIfSet() {
   connectAuthEmulator(getAuth(), `http://${host}:9099`);
   connectFirestoreEmulator(getFirestore(), host, 8080);
   connectStorageEmulator(getStorage(), host, 9199);
+  connectFunctionsEmulator(getFunctions(), host, 5001);
 }
