@@ -14,7 +14,7 @@ import {
   type Verification,
 } from '@/features/data';
 import { Hint, Label, SetupFrame, ToggleChip } from '@/features/setup';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { DARK, fonts, gradients, useColors, useKitScale } from '@/theme';
 
 import { canSubmit, cardState, ID_TYPES, needsBack, REASON_TEXT } from './rules';
 
@@ -41,7 +41,7 @@ function StatusCard({
   title,
   text,
   action,
-  accent = colors.violet,
+  accent = DARK.violet, // brand colour, the same in both themes
   onPress,
 }: {
   icon: string;
@@ -51,6 +51,7 @@ function StatusCard({
   accent?: string;
   onPress?: () => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <Pressable
@@ -113,13 +114,16 @@ function StatusCard({
           </KitText>
         ) : null}
       </View>
-      {onPress ? <SvgXml xml={chevronSvg} width={s(20)} height={s(20)} /> : null}
+      {onPress ? (
+        <SvgXml xml={chevronSvg.replace('#B9B0C8', colors.muted)} width={s(20)} height={s(20)} />
+      ) : null}
     </Pressable>
   );
 }
 
 /** My profile: invite to verify, "in review", or why it wasn't approved (approved mockups). */
 export function VerifyCard({ me }: { me: UserProfile }) {
+  const colors = useColors();
   const router = useRouter();
   const { refresh } = useProfile();
   const v = useVerification(me.uid);
@@ -182,6 +186,7 @@ const STEPS: [string, string][] = [
 
 /** "Get verified": why and how (approved mockup). */
 export function GetVerifiedScreen() {
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/my-profile'));
@@ -220,7 +225,7 @@ export function GetVerifiedScreen() {
                 justifyContent: 'center',
               }}
             >
-              <KitText style={{ fontFamily: fonts.bold, fontSize: s(15), color: colors.white }}>
+              <KitText style={{ fontFamily: fonts.bold, fontSize: s(15), color: colors.offWhite }}>
                 {String(i + 1)}
               </KitText>
             </GradientView>
@@ -244,7 +249,7 @@ export function GetVerifiedScreen() {
         ))}
       </View>
       <View style={{ marginTop: s(18), flexDirection: 'row', gap: s(10) }}>
-        <SvgXml xml={shieldSvg} width={s(20)} height={s(20)} />
+        <SvgXml xml={shieldSvg.replaceAll('#F7F4FF', colors.white)} width={s(20)} height={s(20)} />
         <KitText
           style={{
             flex: 1,
@@ -293,6 +298,7 @@ function IdSlot({
   uri: string | null;
   onPick: (uri: string) => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <View style={{ flex: 1 }}>

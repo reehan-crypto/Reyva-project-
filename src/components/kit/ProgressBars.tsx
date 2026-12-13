@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { colors, gradients, useKitScale } from '@/theme';
+import { gradients, useColors, useKitScale } from '@/theme';
 
 import { GradientView } from './GradientView';
 
@@ -9,6 +9,7 @@ import { GradientView } from './GradientView';
  * 322-wide strip (104 each, 5 apart); other counts share the same strip.
  */
 export function ProgressBars({ count, active }: { count: number; active: number }) {
+  const colors = useColors();
   const s = useKitScale();
   const gap = 5;
   const width = (322 - gap * (count - 1)) / count;

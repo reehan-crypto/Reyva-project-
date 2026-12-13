@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
 import { GradientView } from './GradientView';
 import { KitText } from './KitText';
@@ -14,6 +14,7 @@ type Variant = 'bio' | 'outline' | 'selected';
  * - selected: outlined chip with the soft purple fill (shared interests)
  */
 export function Chip({ label, variant = 'outline' }: { label: string; variant?: Variant }) {
+  const colors = useColors();
   const s = useKitScale();
   const color = variant === 'bio' ? colors.chipText : colors.chipOutlineText;
   const text = (

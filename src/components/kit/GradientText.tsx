@@ -1,6 +1,6 @@
 import Svg, { Defs, LinearGradient, Stop, Text } from 'react-native-svg';
 
-import { type KitGradient, toLinearGradientProps } from '@/theme';
+import { toLinearGradientProps, type KitGradient } from '@/theme';
 
 type Props = {
   lines: string[];

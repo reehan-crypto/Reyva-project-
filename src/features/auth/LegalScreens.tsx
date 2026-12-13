@@ -2,13 +2,14 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KitText, ScreenBackground } from '@/components/kit';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import { LEGAL, type LegalDoc } from './legalText';
 import { BackButton } from './parts';
 
 /** Scrollable in-app Terms & Conditions or Privacy Policy (no browser). */
 export function LegalScreen({ doc }: { doc: LegalDoc }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const { title, updated, sections } = LEGAL[doc];

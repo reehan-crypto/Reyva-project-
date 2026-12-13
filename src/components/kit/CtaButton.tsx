@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, themed, useColors, useKitScale } from '@/theme';
 
 import { ctaArrowSvg } from './icons';
 import { KitText } from './KitText';
@@ -16,6 +16,8 @@ export function CtaButton({
   onPress?: () => void;
   disabled?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useKitScale();
   return (
     <Pressable
@@ -71,8 +73,10 @@ export function CtaButton({
   );
 }
 
-const styles = StyleSheet.create({
-  shadow: {
-    backgroundColor: colors.offWhite,
-  },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    shadow: {
+      backgroundColor: colors.offWhite,
+    },
+  }),
+);

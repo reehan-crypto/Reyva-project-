@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GradientView, KitText, ScreenBackground, TabBar, type TabKey } from '@/components/kit';
 import type { PhotoSource } from '@/features/data';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, themed, useColors, useKitScale } from '@/theme';
 
 export const photoSource = (p: PhotoSource | undefined) =>
   p === undefined ? undefined : typeof p === 'string' ? { uri: p } : p;
@@ -38,6 +38,7 @@ export function Avatar({
   ring?: boolean;
   label?: string;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const inner = (
     <Image
@@ -75,6 +76,7 @@ export function TabScreen({
   title: string;
   children: React.ReactNode;
 }) {
+  const t = useText();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const onTab = useTabNav();
@@ -104,6 +106,8 @@ export function TabScreen({
 
 /** Centered note when a list is empty. */
 export function EmptyNote({ title, text }: { title: string; text: string }) {
+  const t = useText();
+  const colors = useColors();
   const s = useKitScale();
   return (
     <View style={{ alignItems: 'center', marginTop: s(80), paddingHorizontal: s(20), gap: s(8) }}>
@@ -137,8 +141,10 @@ export function confirmAction(title: string, message: string, action: string, on
   ]);
 }
 
-export const t = StyleSheet.create({
-  title: { fontFamily: fonts.bold, color: colors.white },
-  sub: { fontFamily: fonts.regular, color: colors.muted },
-  body: { fontFamily: fonts.regular, color: colors.white },
-});
+export const useText = themed((colors) =>
+  StyleSheet.create({
+    title: { fontFamily: fonts.bold, color: colors.white },
+    sub: { fontFamily: fonts.regular, color: colors.muted },
+    body: { fontFamily: fonts.regular, color: colors.white },
+  }),
+);

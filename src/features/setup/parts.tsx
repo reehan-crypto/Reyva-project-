@@ -7,7 +7,7 @@ import { SvgXml } from 'react-native-svg';
 
 import { KitText, ScreenBackground } from '@/components/kit';
 import { BackButton, ErrorText, PrimaryButton, TextButton } from '@/features/auth/parts';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 /** The setup screen: back button, title, subtitle, content and the main button. */
 export function SetupFrame({
@@ -38,6 +38,7 @@ export function SetupFrame({
   /** Scroll the content (long lists keep the button in place either way). */
   scroll?: boolean;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const body = <View style={{ paddingTop: s(28), paddingBottom: s(16) }}>{children}</View>;
@@ -124,6 +125,7 @@ export function SettingsFrame({
   busy?: boolean;
   error?: string | null;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -169,6 +171,7 @@ export function SettingsFrame({
 
 /** Section heading in the kit's profile style (Poppins SemiBold 18). */
 export function Label({ children, top = 24 }: { children: string; top?: number }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <KitText
@@ -197,6 +200,7 @@ export function Option({
   selected?: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <Pressable
@@ -260,6 +264,7 @@ export function CheckRow({
   checked?: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <Pressable
@@ -319,6 +324,7 @@ export function SearchField({
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <View
@@ -354,6 +360,7 @@ export function SearchField({
 
 /** Small muted note under a field ("2 picked", "You're 25"). */
 export function Hint({ children }: { children: string }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <KitText

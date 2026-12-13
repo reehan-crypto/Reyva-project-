@@ -4,7 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { KitText } from '@/components/kit';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 type Props = {
   label: string;
@@ -31,6 +31,7 @@ export function RangeSlider({
   onChange,
   minGap = 1,
 }: Props) {
+  const colors = useColors();
   const s = useKitScale();
   const thumb = s(22);
   const [width, setWidth] = useState(0);

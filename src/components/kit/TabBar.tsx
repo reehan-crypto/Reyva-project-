@@ -1,8 +1,9 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
-import { colors, useKitScale } from '@/theme';
+import { useColors, useKitScale, useTheme } from '@/theme';
 
 import { tabChatSvg, tabExploreSvg, tabMatchesSvg, tabProfileSvg } from './icons';
 
@@ -21,6 +22,8 @@ const ROW_LEFT = (412 - ROW_WIDTH) / 2;
 
 /** The kit's five-icon bottom tab bar with the purple indicator over the active tab. */
 export function TabBar({ active, onPress }: { active: TabKey; onPress?: (tab: TabKey) => void }) {
+  const { colors, scheme } = useTheme();
+  const floating = scheme === 'light';
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const activeIndex = TABS.findIndex((t) => t.key === active);
@@ -30,21 +33,46 @@ export function TabBar({ active, onPress }: { active: TabKey; onPress?: (tab: Ta
     TABS[activeIndex].size / 2;
 
   return (
-    <View style={{ height: s(73) + insets.bottom }} accessibilityRole="tablist">
+    <View
+      style={{ height: s(73) + (floating ? Math.max(insets.bottom, s(10)) : insets.bottom) }}
+      accessibilityRole="tablist"
+    >
+      {floating ? (
+        // Content scrolls under the floating bar: fade it out into the lilac background.
+        <LinearGradient
+          pointerEvents="none"
+          colors={['#E9E0FF00', '#EAE1FF']}
+          locations={[0, 0.4]}
+          style={{ position: 'absolute', left: 0, right: 0, top: s(-24), bottom: 0 }}
+        />
+      ) : null}
       {/* The kit's bar (412 × 73, rounded top, soft shadow) on the night surface. */}
       <View
         style={{
           position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 0,
-          bottom: 0,
+          ...(floating
+            ? {
+                // Lavender haze: a white bar floating above the lilac background.
+                left: s(14),
+                right: s(14),
+                top: 0,
+                bottom: Math.max(insets.bottom, s(10)),
+                borderRadius: s(32),
+                borderWidth: 1,
+                boxShadow: `0px ${s(8)}px ${s(28)}px 0px #8B2CFF26`,
+              }
+            : {
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: 0,
+                borderTopLeftRadius: s(20),
+                borderTopRightRadius: s(20),
+                borderTopWidth: 1,
+                boxShadow: `0px ${s(-4)}px ${s(24)}px 0px #00000059`,
+              }),
           backgroundColor: colors.surface,
-          borderTopLeftRadius: s(20),
-          borderTopRightRadius: s(20),
-          borderTopWidth: 1,
           borderColor: colors.border,
-          boxShadow: `0px ${s(-4)}px ${s(24)}px 0px #00000059`,
         }}
       />
       <View
@@ -86,6 +114,7 @@ export function TabBar({ active, onPress }: { active: TabKey; onPress?: (tab: Ta
 }
 
 function TabIcon({ tab, size }: { tab: Exclude<TabKey, 'home'>; size: number }) {
+  const colors = useColors();
   const s = useKitScale();
   const xml = {
     explore: tabExploreSvg,
@@ -98,6 +127,7 @@ function TabIcon({ tab, size }: { tab: Exclude<TabKey, 'home'>; size: number }) 
 
 /** The home icon is the kit's logo mark drawn in cloud white (three rounded blocks). */
 function HomeIcon() {
+  const colors = useColors();
   const s = useKitScale();
   const r = s(1.765);
   const block = s(10.909);

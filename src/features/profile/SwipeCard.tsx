@@ -22,7 +22,7 @@ import {
   ProgressBars,
   type ProfileAction,
 } from '@/components/kit';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, themed, useKitScale, useTheme } from '@/theme';
 
 import type { DeckProfile } from '@/features/data';
 import { NameTick } from '@/features/verify/VerifiedTick';
@@ -63,6 +63,10 @@ export function SwipeCard({
   onSwiped,
   progress,
 }: Props) {
+  const styles = useStyles();
+  const light = useTheme().scheme === 'light';
+  // Photo corners: inside the 5-unit frame in dark, the card's own corners in light.
+  const inner = light ? { top: 20, bottom: 40 } : { top: 15, bottom: 35 };
   const s = useKitScale();
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -155,12 +159,15 @@ export function SwipeCard({
           StyleSheet.absoluteFill,
           styles.card,
           {
-            borderWidth: s(5),
+            // Light: frameless, lifted by a violet glow. Dark: the kit's framed card.
+            borderWidth: light ? 0 : s(5),
             borderTopLeftRadius: s(20),
             borderTopRightRadius: s(20),
             borderBottomLeftRadius: s(40),
             borderBottomRightRadius: s(40),
-            boxShadow: `${s(4)}px ${s(4)}px ${s(24)}px 0px #00000026`,
+            boxShadow: light
+              ? `0px ${s(18)}px ${s(40)}px 0px #8B2CFF40`
+              : `${s(4)}px ${s(4)}px ${s(24)}px 0px #00000026`,
           },
           cardStyle,
         ]}
@@ -170,10 +177,10 @@ export function SwipeCard({
             StyleSheet.absoluteFill,
             styles.clip,
             {
-              borderTopLeftRadius: s(15),
-              borderTopRightRadius: s(15),
-              borderBottomLeftRadius: s(35),
-              borderBottomRightRadius: s(35),
+              borderTopLeftRadius: s(inner.top),
+              borderTopRightRadius: s(inner.top),
+              borderBottomLeftRadius: s(inner.bottom),
+              borderBottomRightRadius: s(inner.bottom),
             },
           ]}
         >
@@ -222,10 +229,10 @@ export function SwipeCard({
               StyleSheet.absoluteFill,
               {
                 backgroundColor: '#08060EB8',
-                borderTopLeftRadius: s(15),
-                borderTopRightRadius: s(15),
-                borderBottomLeftRadius: s(35),
-                borderBottomRightRadius: s(35),
+                borderTopLeftRadius: s(inner.top),
+                borderTopRightRadius: s(inner.top),
+                borderBottomLeftRadius: s(inner.bottom),
+                borderBottomRightRadius: s(inner.bottom),
               },
             ]}
           />
@@ -305,18 +312,20 @@ export function SwipeCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  clip: { overflow: 'hidden' },
-  zones: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row' },
-  zone: { flex: 1 },
-  line: { fontFamily: fonts.medium, color: colors.white },
-  bio: { fontFamily: fonts.regular, color: colors.offWhite },
-  more: { fontFamily: fonts.semiBold, color: colors.pink },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    clip: { overflow: 'hidden' },
+    zones: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row' },
+    zone: { flex: 1 },
+    line: { fontFamily: fonts.medium, color: colors.offWhite },
+    bio: { fontFamily: fonts.regular, color: colors.offWhite },
+    more: { fontFamily: fonts.semiBold, color: colors.pink },
+  }),
+);
 
 /** A stored photo is a URL; a demo photo is a bundled image. */
 function toSource(photo: DeckProfile['photos'][number] | undefined) {

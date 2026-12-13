@@ -1,16 +1,20 @@
+import type { Scheme } from './colors';
+
 // Gradients from the UI kit. Angles are CSS angles as exported by Figma; stops are
 // fractions of the CSS gradient line and may fall outside 0..1, exactly as in Figma.
 export type GradientStop = { color: string; at: number };
 export type KitGradient = { angle: number; stops: GradientStop[] };
 
+const screen = (color: string): KitGradient => ({
+  angle: 180,
+  stops: [
+    { color, at: 0 },
+    { color, at: 1 },
+  ],
+});
+
 export const gradients = {
-  screen: {
-    angle: 180,
-    stops: [
-      { color: '#08060E', at: 0 },
-      { color: '#08060E', at: 1 },
-    ],
-  },
+  screen: screen('#08060E'),
   bioCard: {
     angle: 121.85966802444278,
     stops: [
@@ -79,6 +83,23 @@ export const gradients = {
     ],
   },
 } satisfies Record<string, KitGradient>;
+
+export type Gradients = typeof gradients;
+
+/** Light mode only changes the plain screen background; brand and photo gradients stay. */
+export const gradientSets: Record<Scheme, Gradients> = {
+  dark: gradients,
+  light: {
+    ...gradients,
+    screen: {
+      angle: 180,
+      stops: [
+        { color: '#F7F3FF', at: 0 },
+        { color: '#E9E0FF', at: 1 },
+      ],
+    },
+  },
+};
 
 type Point = { x: number; y: number };
 

@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
 
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, themed, useColors, useKitScale } from '@/theme';
 
 import { ctaArrowSvg } from './icons';
 import { KitText } from './KitText';
@@ -31,6 +31,8 @@ const DONE_AT = 0.7;
 const SPRING = { mass: 1, stiffness: 400, damping: 40 };
 
 export function SlideCta({ label, onComplete }: { label: string; onComplete: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useKitScale();
   const x = useSharedValue(0); // 0 … TRACK, kit units
   const startX = useSharedValue(0);
@@ -146,6 +148,8 @@ export function SlideCta({ label, onComplete }: { label: string; onComplete: () 
   );
 }
 
-const styles = StyleSheet.create({
-  pill: { backgroundColor: colors.offWhite },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    pill: { backgroundColor: colors.offWhite },
+  }),
+);

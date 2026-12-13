@@ -18,7 +18,7 @@ import {
   type PhotoSource,
   type ShowMe,
 } from '@/features/data';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import {
   birthdayPartDone,
@@ -86,6 +86,7 @@ function TextField({
   /** Backspace in an empty field (used to step back to the previous birthday field). */
   onBackspaceEmpty?: () => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const [focused, setFocused] = useState(false);
   return (
@@ -144,6 +145,7 @@ export function BirthdayEditor({
   value: SetupDraft['birthday'];
   onChange: (v: SetupDraft['birthday']) => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const parsed = parseBirthday(value);
   const digits = (v: string) => v.replace(/\D/g, '');
@@ -393,6 +395,7 @@ export function PhotosEditor({
   onChange: (v: PhotoSource[]) => void;
   upload: (localUri: string) => Promise<string>;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -606,6 +609,7 @@ export function MoreEditor({
     patch: Partial<Pick<SetupDraft, 'bio' | 'heightCm' | 'aboutMe' | 'lookingFor'>>,
   ) => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <>

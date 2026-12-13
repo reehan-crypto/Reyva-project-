@@ -4,14 +4,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GradientView, KitText } from '@/components/kit';
 import type { UserProfile } from '@/features/data';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
-import { EmptyNote, photoSource, t, TabScreen } from './parts';
+import { EmptyNote, photoSource, useText, TabScreen } from './parts';
 import { useMatches } from './useMatches';
 import { NameTick } from '@/features/verify/VerifiedTick';
 
 /** Matches tab: everyone who liked you back. "New" until the first message. */
 export function MatchesScreen({ me }: { me: UserProfile }) {
+  const t = useText();
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   const items = useMatches(me);
@@ -64,7 +66,7 @@ export function MatchesScreen({ me }: { me: UserProfile }) {
                 }}
               >
                 <KitText
-                  style={{ fontFamily: fonts.semiBold, fontSize: s(11), color: colors.white }}
+                  style={{ fontFamily: fonts.semiBold, fontSize: s(11), color: colors.offWhite }}
                 >
                   New
                 </KitText>
@@ -78,7 +80,7 @@ export function MatchesScreen({ me }: { me: UserProfile }) {
                     flexShrink: 1,
                     fontFamily: fonts.medium,
                     fontSize: s(17),
-                    color: colors.white,
+                    color: colors.offWhite,
                   }}
                 >
                   {`${other!.name}, ${other!.age}`}

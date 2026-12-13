@@ -3,7 +3,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
-import { gradients, useKitScale } from '@/theme';
+import { useKitScale, useTheme } from '@/theme';
 
 import { GradientView } from './GradientView';
 
@@ -23,6 +23,9 @@ type Props = {
 };
 
 export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle, blobs = true }: Props) {
+  const { gradients, scheme } = useTheme();
+  // Lavender haze: violet glow bottom-left, magenta top-right, a little pink bottom-right.
+  const glows = scheme === 'light' ? LIGHT_GLOWS : GLOWS;
   const s = useKitScale();
   return (
     <GradientView gradient={gradients.screen} style={styles.fill}>
@@ -37,7 +40,7 @@ export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle, blob
         preserveAspectRatio="none"
       >
         <Defs>
-          {GLOWS.map((g) => (
+          {glows.map((g) => (
             <RadialGradient
               key={g.id}
               id={g.id}
@@ -52,7 +55,7 @@ export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle, blob
             </RadialGradient>
           ))}
         </Defs>
-        {GLOWS.map((g) => (
+        {glows.map((g) => (
           <Rect key={g.id} x="0" y="0" width="412" height="917" fill={`url(#${g.id})`} />
         ))}
       </Svg>
@@ -115,6 +118,12 @@ const GLOWS = [
   { id: 'glowViolet', cx: 40, cy: 800, r: 330, color: '#8B2CFF', opacity: 0.55 },
   { id: 'glowPink', cx: 390, cy: 880, r: 300, color: '#FF2B9D', opacity: 0.45 },
   { id: 'glowMagenta', cx: 360, cy: 40, r: 260, color: '#D52CDC', opacity: 0.2 },
+];
+
+const LIGHT_GLOWS = [
+  { id: 'glowViolet', cx: 40, cy: 820, r: 360, color: '#8B2CFF', opacity: 0.28 },
+  { id: 'glowMagenta', cx: 400, cy: 120, r: 300, color: '#D52CDC', opacity: 0.2 },
+  { id: 'glowPink', cx: 400, cy: 900, r: 240, color: '#FF2B9D', opacity: 0.14 },
 ];
 
 const styles = StyleSheet.create({

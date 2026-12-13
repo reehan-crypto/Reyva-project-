@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { GradientView, KitText } from '@/components/kit';
 import { type UserProfile, useProfile } from '@/features/data';
 import { getCoarseLocation } from '@/features/setup';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
 import { completion, COMPLETION_TARGET } from './completion';
 
@@ -15,6 +15,7 @@ import { completion, COMPLETION_TARGET } from './completion';
  * once everything is done.
  */
 export function CompleteProfileCard({ me }: { me: UserProfile }) {
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   const { save } = useProfile();

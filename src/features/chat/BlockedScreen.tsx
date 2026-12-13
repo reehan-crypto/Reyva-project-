@@ -5,7 +5,7 @@ import { KitText } from '@/components/kit';
 import { TextButton } from '@/features/auth/parts';
 import { backend, type UserProfile } from '@/features/data';
 import { Hint, SettingsFrame } from '@/features/setup';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import { Avatar, confirmAction } from './parts';
 import { profileOf } from './useMatches';
@@ -14,6 +14,7 @@ type Row = { uid: string; profile: UserProfile | null };
 
 /** My profile → Blocked people: everyone you blocked, with Unblock. */
 export function BlockedScreen({ me }: { me: UserProfile }) {
+  const colors = useColors();
   const s = useKitScale();
   const [rows, setRows] = useState<Row[] | null>(null);
 

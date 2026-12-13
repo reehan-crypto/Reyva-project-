@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import { facebookSvg, phoneCircleSvg, phoneIconSvg } from './icons';
 import { KitText } from './KitText';
@@ -25,6 +25,7 @@ export function SocialButton({
   onPress?: () => void;
   disabled?: boolean;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const label = LABELS[provider];
   const text = {

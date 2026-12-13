@@ -6,13 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton, GradientText, KitText, ScreenBackground } from '@/components/kit';
 import { PrimaryButton, TextButton } from '@/features/auth/parts';
 import type { PhotoSource, UserProfile } from '@/features/data';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
-import { photoSource, t } from './parts';
+import { photoSource, useText } from './parts';
 import { useMatches } from './useMatches';
 
 /** "It's a Match!": both photos, Send a message or Keep swiping. */
 export function MatchScreen({ me, matchId }: { me: UserProfile; matchId: string }) {
+  const t = useText();
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();

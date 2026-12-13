@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 
 import { SocialButton } from '@/components/kit';
-import { colors, useKitScale } from '@/theme';
+import { useColors, useKitScale } from '@/theme';
 
 export default function SignInParts() {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <View style={{ flex: 1, backgroundColor: colors.offWhite }}>

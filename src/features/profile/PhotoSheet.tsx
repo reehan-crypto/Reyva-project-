@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg';
 
 import { GradientView, KitText } from '@/components/kit';
 import { PrimaryButton, TextButton } from '@/features/auth/parts';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
 const plusSvg =
   '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 5v14M5 12h14" stroke="#F7F4FF" stroke-width="2.4" stroke-linecap="round"/></svg>';
@@ -22,6 +22,7 @@ export function PhotoSheet({
   onAddPhotos: () => void;
   onClose: () => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   return (
