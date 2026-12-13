@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { basicsProblem, birthdayProblem, EMPTY_DRAFT, toProfile, type SetupDraft } from './draft';
+import {
+  basicsProblem,
+  birthdayPartDone,
+  birthdayProblem,
+  EMPTY_DRAFT,
+  toProfile,
+  type SetupDraft,
+} from './draft';
 
 const basics: SetupDraft = {
   ...EMPTY_DRAFT,
@@ -46,6 +53,18 @@ describe('setup rules (the basics)', () => {
     assert.deepEqual(profile.aboutMe, ['height 158 cm']);
     assert.ok(profile.ageMin >= 18);
     assert.equal(profile.nationalityPref.mode, 'all');
+  });
+  it('moves from Day to Month to Year as soon as a field is complete', () => {
+    assert.equal(birthdayPartDone('day', '1'), false); // could be 1x
+    assert.equal(birthdayPartDone('day', '3'), false); // could be 30 or 31
+    assert.equal(birthdayPartDone('day', '4'), true);
+    assert.equal(birthdayPartDone('day', '14'), true);
+    assert.equal(birthdayPartDone('month', '1'), false); // could be 10-12
+    assert.equal(birthdayPartDone('month', '0'), false);
+    assert.equal(birthdayPartDone('month', '3'), true);
+    assert.equal(birthdayPartDone('month', '03'), true);
+    assert.equal(birthdayPartDone('year', '199'), false);
+    assert.equal(birthdayPartDone('year', '1998'), true);
   });
   it('refuses to build a profile before the basics are done', () => {
     assert.throws(() => toProfile('u1', { ...basics, name: '' }));

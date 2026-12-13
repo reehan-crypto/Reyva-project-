@@ -2,7 +2,7 @@
 // Match preferences reuse them.
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
@@ -20,7 +20,13 @@ import {
 } from '@/features/data';
 import { colors, fonts, useKitScale } from '@/theme';
 
-import { MAX_INTERESTS, MAX_PHOTOS, parseBirthday, type SetupDraft } from './draft';
+import {
+  birthdayPartDone,
+  MAX_INTERESTS,
+  MAX_PHOTOS,
+  parseBirthday,
+  type SetupDraft,
+} from './draft';
 import { CheckRow, Hint, Label, Option, SearchField } from './parts';
 
 /* ---------- small pieces ---------- */
@@ -65,6 +71,8 @@ function TextField({
   maxLength,
   width,
   autoFocus,
+  inputRef,
+  onBackspaceEmpty,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -74,6 +82,9 @@ function TextField({
   maxLength?: number;
   width?: number;
   autoFocus?: boolean;
+  inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
+  /** Backspace in an empty field (used to step back to the previous birthday field). */
+  onBackspaceEmpty?: () => void;
 }) {
   const s = useKitScale();
   const [focused, setFocused] = useState(false);
@@ -89,11 +100,15 @@ function TextField({
           keyboardType={keyboardType}
           maxLength={maxLength}
           autoFocus={autoFocus}
+          ref={inputRef}
+          onKeyPress={(e) => e.nativeEvent.key === 'Backspace' && !value && onBackspaceEmpty?.()}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           style={
             {
               flex: 1,
+              // Without this the web input keeps its default width and spills under the next field.
+              minWidth: 0,
               fontFamily: fonts.regular,
               fontSize: s(18),
               color: colors.white,
@@ -132,6 +147,20 @@ export function BirthdayEditor({
   const s = useKitScale();
   const parsed = parseBirthday(value);
   const digits = (v: string) => v.replace(/\D/g, '');
+  // Typing moves on by itself: Day → Month → Year (Reehan, 2026-12-13).
+  const refs = {
+    day: useRef<React.ComponentRef<typeof TextInput>>(null),
+    month: useRef<React.ComponentRef<typeof TextInput>>(null),
+    year: useRef<React.ComponentRef<typeof TextInput>>(null),
+  };
+  const set = (part: keyof SetupDraft['birthday'], v: string) => {
+    const clean = digits(v);
+    onChange({ ...value, [part]: clean });
+    const next = part === 'day' ? 'month' : part === 'month' ? 'year' : null;
+    if (next && birthdayPartDone(part, clean)) refs[next].current?.focus();
+  };
+  const previous = (part: keyof SetupDraft['birthday']) =>
+    part === 'year' ? refs.month : part === 'month' ? refs.day : null;
   const box = (
     label: string,
     part: keyof SetupDraft['birthday'],
@@ -153,7 +182,9 @@ export function BirthdayEditor({
       <TextField
         label={label}
         value={value[part]}
-        onChange={(v) => onChange({ ...value, [part]: digits(v) })}
+        onChange={(v) => set(part, v)}
+        inputRef={refs[part]}
+        onBackspaceEmpty={() => previous(part)?.current?.focus()}
         keyboardType="number-pad"
         maxLength={max}
         placeholder={ph}
