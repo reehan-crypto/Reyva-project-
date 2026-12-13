@@ -9,8 +9,10 @@ import {
   onDocumentWritten,
 } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onObjectFinalized } from 'firebase-functions/v2/storage';
 import { setGlobalOptions } from 'firebase-functions/v2';
 
+import { cleanUpActivity, processCover } from './activities';
 import { matchNote, messageNote, notify } from './push';
 import { decided, expireOldRequests } from './verify';
 
@@ -167,4 +169,20 @@ export const onVerificationDecided = onDocumentUpdated('verifications/{uid}', as
 /** Once a day: ID photos nobody reviewed within 30 days are deleted. */
 export const expireVerifications = onSchedule('every 24 hours', async () => {
   await expireOldRequests();
+});
+
+export { adminRemoveParticipant, joinActivity, leaveActivity, suggestActivity } from './activities';
+
+/** An admin uploaded a cover image: resize to WebP + thumbnail (see activities.ts). */
+export const onActivityImage = onObjectFinalized({ memory: '1GiB' }, async (event) => {
+  await processCover(event.data.name, event.data.contentType, Number(event.data.size));
+});
+
+/** Removed images, or a removed activity with its participants and images, are deleted. */
+export const onActivityWritten = onDocumentWritten('activities/{id}', async (event) => {
+  await cleanUpActivity(
+    event.params.id,
+    event.data?.before?.data() as never,
+    event.data?.after?.data() as never,
+  );
 });

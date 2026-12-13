@@ -13,16 +13,17 @@ export const photoSource = (p: PhotoSource | undefined) =>
 
 const TAB_ROUTES = {
   home: '/home',
+  explore: '/discover',
   matches: '/matches',
   chat: '/chat',
   profile: '/my-profile',
 } as const;
 
-/** Bottom tab bar navigation (Explore stays inactive in Phase 2). */
+/** Bottom tab bar navigation. */
 export function useTabNav() {
   const router = useRouter();
   return (tab: TabKey) => {
-    if (tab !== 'explore') router.replace(TAB_ROUTES[tab]);
+    router.replace(TAB_ROUTES[tab]);
   };
 }
 

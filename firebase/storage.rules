@@ -3,6 +3,7 @@ rules_version = '2';
 // Profile photos: images only, up to 10 MB, written by the owner, seen by signed-in people.
 // ID photos for verification: written by the owner, seen only by Reyva reviewers, deleted by the
 // server once a reviewer decides.
+// Discover covers: uploaded by admins only, processed by the server.
 service firebase.storage {
   match /b/{bucket}/o {
     match /users/{uid}/photos/{file} {
@@ -11,6 +12,16 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*')
         && request.resource.size < 10 * 1024 * 1024;
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    // Discover covers: admins upload originals (images only, under 5 MB); the onActivityImage
+    // function turns them into WebP + thumbnail under images/ and deletes the original.
+    match /activities/{id}/uploads/{file} {
+      allow create: if request.auth != null && request.auth.token.get('admin', false) == true
+        && request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+    match /activities/{id}/images/{file} {
+      allow read: if request.auth != null;
     }
     match /verification/{uid}/{file} {
       allow read: if request.auth != null && request.auth.token.get('reviewer', false) == true;
