@@ -1,5 +1,5 @@
 // Colours: layout and roles from the dating UI kit; values switched to the Reyva brand palette (Reehan, 2026-12-12).
-// Two palettes with the same roles: dark (the original) and light (Reehan picked the Appearance screen, 2026-12-13).
+// Two palettes with the same roles: dark (the original) and light (Lavender haze).
 // Roles that sit on photos or the brand gradient (offWhite, black, brand colours) are the same in both.
 export const DARK = {
   // Screen gradient (splash, animation, sign-in)
@@ -35,19 +35,21 @@ export const DARK = {
 
 export type Palette = typeof DARK;
 
+// Light mode is "Lavender haze" (Reehan picked it from four concepts, 2026-12-13): a lilac
+// day version of the night palette, with the same violet buttons and gradient Bio card.
 export const LIGHT: Palette = {
   ...DARK,
-  night: '#FBF8FF',
+  night: '#F3EEFF',
   surface: '#FFFFFF',
-  border: '#E8DEF5',
-  muted: '#6D6380',
-  white: '#1B1226',
-  heading: '#1B1226',
-  chipOutlineText: '#1B1226',
-  chipBorder: '#6D638055',
-  recommendBorder: '#E8DEF5',
-  mutedText: '#6D6380',
-  legalText: '#6D6380',
+  border: '#DCCFFB',
+  muted: '#6A5F9C',
+  white: '#1B1142',
+  heading: '#1B1142',
+  chipOutlineText: '#1B1142',
+  chipBorder: '#BCA8F5',
+  recommendBorder: '#DCCFFB',
+  mutedText: '#6A5F9C',
+  legalText: '#6A5F9C',
 };
 
 export type Scheme = 'light' | 'dark';

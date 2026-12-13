@@ -89,7 +89,16 @@ export type Gradients = typeof gradients;
 /** Light mode only changes the plain screen background; brand and photo gradients stay. */
 export const gradientSets: Record<Scheme, Gradients> = {
   dark: gradients,
-  light: { ...gradients, screen: screen('#FBF8FF') },
+  light: {
+    ...gradients,
+    screen: {
+      angle: 180,
+      stops: [
+        { color: '#F7F3FF', at: 0 },
+        { color: '#E9E0FF', at: 1 },
+      ],
+    },
+  },
 };
 
 type Point = { x: number; y: number };
