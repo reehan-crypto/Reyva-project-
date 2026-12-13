@@ -207,6 +207,29 @@ export function ShowMeEditor({
   );
 }
 
+/** "I am a" as chips, for the one-screen basics. */
+export function GenderChips({
+  value,
+  onChange,
+}: {
+  value: Gender | null;
+  onChange: (v: Gender) => void;
+}) {
+  const s = useKitScale();
+  return (
+    <View style={{ flexDirection: 'row', gap: s(8) }} accessibilityRole="radiogroup">
+      {GENDERS.map((g) => (
+        <ToggleChip
+          key={g.key}
+          label={g.label}
+          on={value === g.key}
+          onPress={() => onChange(g.key)}
+        />
+      ))}
+    </View>
+  );
+}
+
 export function AboutYouEditor({
   gender,
   showMe,

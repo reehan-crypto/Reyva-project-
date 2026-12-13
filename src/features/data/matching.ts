@@ -38,11 +38,24 @@ export function distanceKm(
 }
 
 /**
+ * Shown to other people on Home: profile basics done and at least one photo (Reehan,
+ * 2026-12-13: people may look around before adding a photo, but stay hidden until they do).
+ */
+export function isVisible(p: Pick<UserProfile, 'setupComplete' | 'photos'>) {
+  return p.setupComplete && p.photos.length > 0;
+}
+
+/** Likes and super likes need a photo; passes don't. */
+export function canLike(me: Pick<UserProfile, 'photos'>) {
+  return me.photos.length > 0;
+}
+
+/**
  * Both people fit each other: gender and Show me, age ranges, distance and nationality
  * preferences, checked both ways.
  */
 export function compatible(me: UserProfile, other: UserProfile) {
-  if (other.uid === me.uid || !other.setupComplete) return false;
+  if (other.uid === me.uid || !isVisible(other)) return false;
   if (!showMeIncludes(me.showMe, other.gender) || !showMeIncludes(other.showMe, me.gender))
     return false;
   if (other.age < me.ageMin || other.age > me.ageMax) return false;

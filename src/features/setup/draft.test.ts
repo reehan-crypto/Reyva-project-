@@ -1,47 +1,53 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { EMPTY_DRAFT, resumeStep, stepProblem, toProfile, type SetupDraft } from './draft';
+import { basicsProblem, birthdayProblem, EMPTY_DRAFT, toProfile, type SetupDraft } from './draft';
 
-const done: SetupDraft = {
+const basics: SetupDraft = {
   ...EMPTY_DRAFT,
   name: 'Aisha',
   birthday: { day: '14', month: '3', year: '2001' },
   gender: 'woman',
   showMe: 'men',
-  nationalities: ['MV'],
-  languages: ['dv', 'en'],
-  photos: ['a', 'b'],
-  interests: ['coffee'],
 };
 
-describe('setup rules', () => {
+describe('setup rules (the basics)', () => {
+  it('needs a name, a real 18+ birthday, I am and Show me', () => {
+    assert.equal(basicsProblem(basics), null);
+    assert.ok(basicsProblem(EMPTY_DRAFT));
+    assert.ok(basicsProblem({ ...basics, name: '  ' }));
+    assert.ok(basicsProblem({ ...basics, showMe: null }));
+    assert.ok(basicsProblem({ ...basics, gender: null }));
+  });
   it('blocks under-18s and impossible dates', () => {
     const year = String(new Date().getFullYear() - 17);
-    assert.match(
-      stepProblem('birthday', { ...done, birthday: { day: '1', month: '1', year } }) ?? '',
-      /18/,
+    const young = { ...basics, birthday: { day: '1', month: '1', year } };
+    assert.match(basicsProblem(young) ?? '', /18/);
+    assert.match(birthdayProblem(young) ?? '', /18/);
+    assert.ok(birthdayProblem({ ...basics, birthday: { day: '31', month: '2', year: '2000' } }));
+    // No message until the year is typed in full.
+    assert.equal(
+      birthdayProblem({ ...basics, birthday: { day: '1', month: '1', year: '20' } }),
+      null,
     );
-    assert.ok(
-      stepProblem('birthday', { ...done, birthday: { day: '31', month: '2', year: '2000' } }),
-    );
-    assert.equal(stepProblem('birthday', done), null);
   });
-  it('needs at least two photos and one interest', () => {
-    assert.ok(stepProblem('photos', { ...done, photos: ['a'] }));
-    assert.ok(stepProblem('interests', { ...done, interests: [] }));
-  });
-  it('resumes at the first unanswered required step', () => {
-    assert.equal(resumeStep(EMPTY_DRAFT), 'name');
-    assert.equal(resumeStep({ ...done, languages: [] }), 'languages');
-    assert.equal(resumeStep(done, 'meet'), 'meet');
+  it('does not ask for photos, nationality, languages or interests', () => {
+    const { profile } = toProfile('u1', basics);
+    assert.equal(profile.setupComplete, true);
+    assert.deepEqual(profile.photos, []);
+    assert.deepEqual(profile.nationalities, []);
+    assert.deepEqual(profile.languages, []);
+    assert.deepEqual(profile.interests, []);
+    assert.equal(profile.location, null);
   });
   it('builds the profile with a private birthday and starting preferences', () => {
-    const { profile, birthday } = toProfile('u1', { ...done, heightCm: '158' });
+    const { profile, birthday } = toProfile('u1', { ...basics, heightCm: '158' });
     assert.deepEqual(birthday, { year: 2001, month: 3, day: 14 });
-    assert.equal(profile.setupComplete, true);
     assert.deepEqual(profile.aboutMe, ['height 158 cm']);
     assert.ok(profile.ageMin >= 18);
     assert.equal(profile.nationalityPref.mode, 'all');
+  });
+  it('refuses to build a profile before the basics are done', () => {
+    assert.throws(() => toProfile('u1', { ...basics, name: '' }));
   });
 });

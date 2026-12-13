@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth';
 import { backend, ProfileProvider } from '@/features/data';
 import { PushRegistration } from '@/features/notifications';
+import { PendingLikes } from '@/features/profile/PendingLikes';
 import { colors, fontFiles } from '@/theme';
 
 export default function RootLayout() {
@@ -23,6 +24,7 @@ export default function RootLayout() {
           <ProfileProvider backend={backend}>
             <StatusBar style="light" />
             <PushRegistration />
+            <PendingLikes />
             <Stack
               screenOptions={{
                 headerShown: false,

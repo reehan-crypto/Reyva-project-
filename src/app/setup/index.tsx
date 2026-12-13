@@ -1,3 +1,3 @@
-import { SetupResume } from '@/features/setup';
+import { BasicsScreen } from '@/features/setup';
 
-export default SetupResume;
+export default BasicsScreen;

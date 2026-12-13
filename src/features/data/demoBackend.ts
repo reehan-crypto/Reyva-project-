@@ -2,7 +2,7 @@ import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/
 
 import type { Backend } from './backend';
 import { DEMO_LIKES_YOU, DEMO_PEOPLE } from './demoData';
-import { buildDeck, matchId } from './matching';
+import { buildDeck, canLike, matchId } from './matching';
 import type { ChatMessage, Match, SwipeAction, UserProfile } from './types';
 
 // In-memory stand-in for Firebase. It follows the same rules as the server: a like back makes a
@@ -115,6 +115,9 @@ export const demoBackend: Backend = {
     return buildDeck(me, [...profiles.values()], exclude);
   },
   async swipe(from, to, action) {
+    // Same as the Firestore rules: a like needs a photo.
+    const me = profiles.get(from);
+    if (action !== 'pass' && me && !canLike(me)) throw new Error('Add a photo to like people.');
     swipes.set(`${from}_${to}`, action);
     if (action !== 'pass' && liked(to, from)) {
       const id = matchId(from, to);

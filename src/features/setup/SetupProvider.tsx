@@ -2,16 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import { useAuth } from '@/features/auth';
 
-import { EMPTY_DRAFT, type SetupDraft, type StepKey } from './draft';
+import { EMPTY_DRAFT, type SetupDraft } from './draft';
 import { clearDraft, loadDraft, storeDraft } from './draftStore';
 
 type SetupState = {
   draft: SetupDraft;
-  savedStep?: StepKey;
   loaded: boolean;
   update: (patch: Partial<SetupDraft>) => void;
-  /** Remembers the step reached, so setup reopens there. */
-  reached: (step: StepKey) => void;
   clear: () => Promise<void>;
 };
 
@@ -21,44 +18,32 @@ const SetupContext = createContext<SetupState | null>(null);
 export function SetupProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const uid = user?.uid;
-  const [state, setState] = useState<{ uid?: string; draft: SetupDraft; step?: StepKey }>({
-    draft: EMPTY_DRAFT,
-  });
+  const [state, setState] = useState<{ uid?: string; draft: SetupDraft }>({ draft: EMPTY_DRAFT });
 
   useEffect(() => {
     if (!uid) return;
     let live = true;
-    loadDraft(uid).then((d) => live && setState({ uid, draft: d.draft, step: d.step }));
+    loadDraft(uid).then((draft) => live && setState({ uid, draft }));
     return () => {
       live = false;
     };
   }, [uid]);
 
-  // Saved after every change, so setup reopens where it was left.
+  // Saved after every change, so setup reopens with the answers so far.
   useEffect(() => {
-    if (state.uid) storeDraft(state.uid, state.draft, state.step);
+    if (state.uid) storeDraft(state.uid, state.draft);
   }, [state]);
 
   const update = useCallback((patch: Partial<SetupDraft>) => {
     setState((prev) => ({ ...prev, draft: { ...prev.draft, ...patch } }));
-  }, []);
-  const reached = useCallback((step: StepKey) => {
-    setState((prev) => (prev.step === step ? prev : { ...prev, step }));
   }, []);
   const clear = useCallback(async () => {
     if (uid) await clearDraft(uid);
   }, [uid]);
 
   const value = useMemo<SetupState>(
-    () => ({
-      draft: state.draft,
-      savedStep: state.step,
-      loaded: !!uid && state.uid === uid,
-      update,
-      reached,
-      clear,
-    }),
-    [state, uid, update, reached, clear],
+    () => ({ draft: state.draft, loaded: !!uid && state.uid === uid, update, clear }),
+    [state, uid, update, clear],
   );
   return <SetupContext.Provider value={value}>{children}</SetupContext.Provider>;
 }

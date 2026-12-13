@@ -80,8 +80,11 @@ backend (`src/features/data/demoBackend.ts`) with sample people that follows the
 - Match and chat (`src/features/chat`): "It's a Match!", the Matches and Chat tabs, live
   conversations, Hide and Report (hide, unmatch, block, report) and My profile → Blocked people.
   In the web preview, sample people who like you back also answer your first messages.
-- Profile setup (`src/features/setup`) is mandatory: Home and the other tabs redirect to it until
-  the profile is complete, and it resumes at the first unanswered step.
+- Onboarding is explore first (`src/features/setup`): one "The basics" screen (name, birthday,
+  I am, Show me), then Home. People without a photo can browse but stay hidden from others
+  (`visible` on the profile, checked by the rules); their likes are kept on the phone and sent
+  once they add a photo (`src/features/profile/pendingLikes.ts`). My profile shows "Complete your
+  profile" until photos, nationality, languages, interests, bio and location are filled in.
 - Going live: the project must be on the Blaze (pay as you go) plan, which Cloud Storage and
   Cloud Functions require; then `npx firebase deploy --only firestore,storage,functions`.
 

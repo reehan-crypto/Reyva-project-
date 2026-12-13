@@ -27,7 +27,7 @@ function profile(uid: string, extra: Record<string, unknown> = {}) {
     gender: 'woman',
     nationalities: ['MV'],
     languages: ['en'],
-    photos: [],
+    photos: ['https://example.com/1.jpg'],
     bio: '',
     bioTags: [],
     interests: [],
@@ -40,9 +40,16 @@ function profile(uid: string, extra: Record<string, unknown> = {}) {
     maxDistanceKm: 50,
     nationalityPref: { mode: 'all' },
     setupComplete: true,
+    visible: true,
     ...extra,
   };
 }
+
+/** Profiles written as the server would, so likes (which need a photo) are allowed. */
+const seed = (...uids: string[]) =>
+  env.withSecurityRulesDisabled(async (ctx) => {
+    for (const uid of uids) await ctx.firestore().doc(`users/${uid}`).set(profile(uid));
+  });
 
 const db = (uid?: string) =>
   (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
@@ -82,21 +89,30 @@ describe('profiles', () => {
     await assertFails(db('bob').doc('users/alice').set(profile('alice')));
     await assertFails(db().doc('users/alice').get());
   });
-  it('rejects under-18s and profiles without nationality or language', async () => {
+  it('rejects under-18s', async () => {
     await assertFails(
       db('alice')
         .doc('users/alice')
         .set(profile('alice', { age: 17 })),
     );
+  });
+  it('allows the basics only: no photo, nationality or language yet, and hidden from Home', async () => {
+    const basics = { photos: [], nationalities: [], languages: [], location: null };
+    await assertSucceeds(
+      db('alice')
+        .doc('users/alice')
+        .set(profile('alice', { ...basics, visible: false })),
+    );
+    // Without a photo nobody can make themselves visible; with one, visible must be set.
     await assertFails(
       db('alice')
         .doc('users/alice')
-        .set(profile('alice', { nationalities: [] })),
+        .set(profile('alice', { ...basics, visible: true })),
     );
     await assertFails(
       db('alice')
         .doc('users/alice')
-        .set(profile('alice', { languages: [] })),
+        .set(profile('alice', { visible: false })),
     );
   });
   it('keeps the birthday private', async () => {
@@ -118,10 +134,13 @@ describe('deck query', () => {
       await f.doc('users/bd').set(profile('bd', { nationalities: ['BD'] }));
       await f.doc('users/old').set(profile('old', { nationalities: ['NP'], age: 45 }));
       await f.doc('users/man').set(profile('man', { nationalities: ['NP'], gender: 'man' }));
+      await f
+        .doc('users/nophoto')
+        .set(profile('nophoto', { nationalities: ['NP'], photos: [], visible: false }));
     });
     const snap = await db('me')
       .collection('users')
-      .where('setupComplete', '==', true)
+      .where('visible', '==', true)
       .where('gender', 'in', ['woman'])
       .where('age', '>=', 21)
       .where('age', '<=', 35)
@@ -143,6 +162,27 @@ describe('swipes and matches', () => {
     await assertFails(db('bob').doc('swipes/alice_bob').get());
     await assertSucceeds(db('alice').doc('swipes/alice_bob').get());
   });
+  it('liking needs a photo of your own; passing does not', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx
+        .firestore()
+        .doc('users/nia')
+        .set(profile('nia', { photos: [], visible: false })),
+    );
+    await assertFails(
+      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'like' }),
+    );
+    await assertFails(
+      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'star' }),
+    );
+    await assertSucceeds(
+      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'pass' }),
+    );
+    await seed('nia');
+    await assertSucceeds(
+      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'like' }),
+    );
+  });
   it('nobody can create a match directly', async () => {
     await assertFails(
       db('alice')
@@ -151,6 +191,7 @@ describe('swipes and matches', () => {
     );
   });
   it('a like back makes a match that both can read, and a third person cannot', async () => {
+    await seed('alice', 'bob');
     await db('alice').doc('swipes/alice_bob').set({ from: 'alice', to: 'bob', action: 'like' });
     await db('bob').doc('swipes/bob_alice').set({ from: 'bob', to: 'alice', action: 'star' });
     const match = await waitFor(async () => {
@@ -165,6 +206,7 @@ describe('swipes and matches', () => {
     await assertFails(db('carol').doc('matches/alice_bob').get());
   });
   it('a pass never makes a match', async () => {
+    await seed('alice', 'bob');
     await db('alice').doc('swipes/alice_bob').set({ from: 'alice', to: 'bob', action: 'like' });
     await db('bob').doc('swipes/bob_alice').set({ from: 'bob', to: 'alice', action: 'pass' });
     await new Promise((r) => setTimeout(r, 3000));

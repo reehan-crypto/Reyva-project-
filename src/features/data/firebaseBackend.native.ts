@@ -22,7 +22,7 @@ import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/
 
 import type { Backend } from './backend';
 import { connectEmulatorsIfSet } from './emulator';
-import { buildDeck, gendersFor } from './matching';
+import { buildDeck, gendersFor, isVisible } from './matching';
 import type { ChatMessage, Match, UserProfile } from './types';
 
 connectEmulatorsIfSet();
@@ -61,7 +61,12 @@ export const firebaseBackend: Backend = {
   },
 
   async saveProfile(profile, birthday) {
-    await setDoc(doc(db(), 'users', profile.uid), { ...profile, updatedAt: serverTimestamp() });
+    // `visible` (basics done and a photo) is what Home's query asks for; the rules check it.
+    await setDoc(doc(db(), 'users', profile.uid), {
+      ...profile,
+      visible: isVisible(profile),
+      updatedAt: serverTimestamp(),
+    });
     if (birthday) await setDoc(doc(db(), 'users', profile.uid, 'private', 'info'), { birthday });
   },
 
@@ -74,7 +79,7 @@ export const firebaseBackend: Backend = {
   async loadDeck(me) {
     const genders = gendersFor(me.showMe);
     const filters = [
-      where('setupComplete', '==', true),
+      where('visible', '==', true),
       where('gender', 'in', genders),
       where('age', '>=', me.ageMin),
       where('age', '<=', me.ageMax),

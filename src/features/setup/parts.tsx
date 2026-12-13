@@ -5,15 +5,12 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
-import { KitText, ProgressBars, ScreenBackground } from '@/components/kit';
+import { KitText, ScreenBackground } from '@/components/kit';
 import { BackButton, ErrorText, PrimaryButton, TextButton } from '@/features/auth/parts';
 import { colors, fonts, useKitScale } from '@/theme';
 
-import { STEPS, type StepKey } from './draft';
-
-/** One setup step: back button and step bars, title, subtitle, content and the main button. */
+/** The setup screen: back button, title, subtitle, content and the main button. */
 export function SetupFrame({
-  step,
   title,
   subtitle,
   children,
@@ -27,7 +24,6 @@ export function SetupFrame({
   onBack,
   scroll = false,
 }: {
-  step: StepKey;
   title: string;
   subtitle?: string;
   children?: React.ReactNode;
@@ -44,7 +40,6 @@ export function SetupFrame({
 }) {
   const s = useKitScale();
   const insets = useSafeAreaInsets();
-  const index = STEPS.indexOf(step);
   const body = <View style={{ paddingTop: s(28), paddingBottom: s(16) }}>{children}</View>;
   return (
     <ScreenBackground>
@@ -58,9 +53,6 @@ export function SetupFrame({
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(14) }}>
           <BackButton onPress={onBack} />
-          <View style={{ transform: [{ scale: 0.8 }], transformOrigin: 'left center' }}>
-            <ProgressBars count={STEPS.length} active={index} />
-          </View>
         </View>
         <KitText
           accessibilityRole="header"
