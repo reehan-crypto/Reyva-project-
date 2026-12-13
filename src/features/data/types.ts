@@ -40,6 +40,8 @@ export type UserProfile = {
   setupComplete: boolean;
   /** ID checked by the Reyva team (set by the server only; a new first name removes it). */
   verified?: boolean;
+  /** Professional plan: shown earlier on Home. Set by the server only. */
+  priority?: boolean;
 };
 
 export type IdType = 'passport' | 'national-id' | 'driving-licence';

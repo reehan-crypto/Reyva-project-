@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Reyva · Plans and payment</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #08060e;
+        --surface: #16111f;
+        --border: #30263d;
+        --text: #f7f4ff;
+        --muted: #b9b0c8;
+        --violet: #8b2cff;
+        --pink: #ff2b9d;
+        --warn: #ffb020;
+        --gradient: linear-gradient(135deg, #8b2cff 0%, #d52cdc 50%, #ff2b9d 100%);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 Poppins,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 28px 20px 60px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      header img {
+        height: 40px;
+      }
+      header button {
+        font-size: 13px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 8px 0 4px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 26px 0 10px;
+      }
+      p {
+        margin: 6px 0;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 18px;
+        margin: 12px 0;
+      }
+      .brand {
+        background: var(--gradient);
+        border: 0;
+      }
+      .brand .muted {
+        color: #f7f4ffd9;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .pill {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #ffffff1f;
+      }
+      .pill.warn {
+        color: var(--warn);
+        background: #ffb02022;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        border-radius: 16px;
+        padding: 12px 18px;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+      }
+      button.primary {
+        width: 100%;
+        border: 0;
+        background: var(--gradient);
+        padding: 15px 18px;
+        font-size: 16px;
+      }
+      button.link {
+        border: 0;
+        padding: 6px 4px;
+        color: var(--pink);
+      }
+      .brand button.link {
+        color: #fff;
+        text-decoration: underline;
+        margin-top: 6px;
+      }
+      .row b {
+        white-space: nowrap;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .stack {
+        display: grid;
+        gap: 10px;
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 4px;
+        gap: 4px;
+      }
+      .seg button {
+        border: 0;
+        border-radius: 12px;
+        padding: 9px;
+      }
+      .seg button.on {
+        background: var(--violet);
+      }
+      .choice {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border: 2px solid var(--border);
+        background: var(--surface);
+        border-radius: 18px;
+        padding: 14px;
+      }
+      .choice.on {
+        border-color: var(--violet);
+        background: #8b2cff33;
+      }
+      .mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        font-weight: 700;
+        color: #fff;
+        flex: none;
+      }
+      .perks {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .line {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 14px;
+        color: var(--muted);
+        margin: 4px 0;
+      }
+      .line b {
+        color: var(--text);
+      }
+      input {
+        font: inherit;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 13px 14px;
+        width: 100%;
+      }
+      .error {
+        color: var(--pink);
+        font-size: 14px;
+      }
+      .center {
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="reyva-logo.png" alt="Reyva" />
+        <span id="who"></span>
+      </header>
+      <div id="app"><p class="muted">Loading…</p></div>
+      <div id="recaptcha"></div>
+    </main>
+    <script type="module">
+      // Reyva website checkout, on Firebase Hosting at /checkout/. People sign in with the same
+      // account as in the app, choose a plan, pay in MVR or USD with BML or MIB, and come back here
+      // from the bank (?order=…). The billing functions check every payment with the bank before a
+      // plan starts; this page never decides that anything was paid.
+      // BML and MIB stay "Coming soon" until they're switched on in the admin page (Billing).
+      // Open with ?emulator=1 on localhost to use the emulators and their test gateway.
+      const V = '13.5.0';
+      const CDN = `https://www.gstatic.com/firebasejs/${V}`;
+      const { initializeApp } = await import(`${CDN}/firebase-app.js`);
+      const authMod = await import(`${CDN}/firebase-auth.js`);
+      const fs = await import(`${CDN}/firebase-firestore.js`);
+      const fn = await import(`${CDN}/firebase-functions.js`);
+
+      const params = new URLSearchParams(location.search);
+      const emulator =
+        params.has('emulator') && ['localhost', '127.0.0.1'].includes(location.hostname);
+      const config = emulator
+        ? { projectId: 'demo-reyva', apiKey: 'demo' }
+        : await (await fetch('/__/firebase/init.json')).json();
+      const app = initializeApp(config);
+      const auth = authMod.getAuth(app);
+      const db = fs.getFirestore(app);
+      const functions = fn.getFunctions(app);
+      if (emulator) {
+        authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+        fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+        fn.connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+      }
+      const call = (name, data) =>
+        fn
+          .httpsCallable(
+            functions,
+            name,
+          )(data)
+          .then((r) => r.data);
+
+      const $app = document.getElementById('app');
+      const el = (tag, props = {}, ...kids) => {
+        const n = Object.assign(document.createElement(tag), props);
+        for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
+        return n;
+      };
+      const put = (node, ...kids) =>
+        node.replaceChildren(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+
+      const NAMES = {
+        free: 'Free',
+        standard: 'Standard',
+        advanced: 'Advanced',
+        professional: 'Professional',
+      };
+      const ORDER = ['free', 'standard', 'advanced', 'professional'];
+      const SOURCES = {
+        bml: 'Bank of Maldives',
+        mib: 'Maldives Islamic Bank',
+        test: 'Test payment',
+        app_store: 'App Store',
+        google_play: 'Google Play',
+      };
+      const DEFAULTS = {
+        prices: {
+          standard: { MVR: 150, USD: 9.99 },
+          advanced: { MVR: 250, USD: 15.99 },
+          professional: { MVR: 500, USD: 32.99 },
+        },
+        limits: {
+          free: { swipesPerDay: 30, superLikesPerDay: 1 },
+          standard: { swipesPerDay: -1, superLikesPerDay: 3 },
+          advanced: { swipesPerDay: -1, superLikesPerDay: 5 },
+          professional: { swipesPerDay: -1, superLikesPerDay: 10 },
+        },
+        gateways: { bml: { enabled: false }, mib: { enabled: false } },
+      };
+      const DAY = 86400000;
+      const money = (n, c) =>
+        c === 'USD' ? `$${Number(n).toFixed(2)}` : `MVR ${Number.isInteger(n) ? n : n.toFixed(2)}`;
+      const date = (ms) =>
+        new Date(ms).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      const ms = (t) => (t?.toMillis ? t.toMillis() : 0);
+      const stars = (n) => (n === 1 ? '1 Super Like a day' : `${n} Super Likes a day`);
+      function perks(id, limits) {
+        const l = limits[id];
+        const swipes = l.swipesPerDay < 0 ? 'Unlimited swipes' : `${l.swipesPerDay} swipes a day`;
+        return {
+          free: [swipes, stars(l.superLikesPerDay), 'Matching and chat, always free'],
+          standard: [swipes, stars(l.superLikesPerDay), 'Rewind your last swipe'],
+          advanced: ['Everything in Standard', 'See who likes you', stars(l.superLikesPerDay)],
+          professional: [
+            'Everything in Advanced',
+            'Priority profile: shown earlier on Home',
+            stars(l.superLikesPerDay),
+          ],
+        }[id];
+      }
+
+      let settings = DEFAULTS;
+      let sub = null;
+      let payments = [];
+      let stops = [];
+      const state = { currency: 'MVR', plan: null, gateway: null, busy: false, error: '' };
+
+      // ---- Sign-in: the same account as in the app ----------------------------------------------
+      authMod.onAuthStateChanged(auth, (user) => {
+        stops.forEach((s) => s());
+        stops = [];
+        const who = document.getElementById('who');
+        put(who);
+        if (!user) return showSignIn();
+        who.append(
+          el('button', {
+            className: 'link',
+            textContent: 'Sign out',
+            onclick: () => authMod.signOut(auth),
+          }),
+        );
+        const ready = { settings: false, sub: false };
+        const go = (k) => {
+          ready[k] = true;
+          if (ready.settings && ready.sub) render();
+        };
+        stops.push(
+          fs.onSnapshot(
+            fs.doc(db, 'config', 'billing'),
+            (s) => {
+              const d = s.data() ?? {};
+              settings = {
+                prices: { ...DEFAULTS.prices, ...d.prices },
+                limits: { ...DEFAULTS.limits, ...d.limits },
+                gateways: { ...DEFAULTS.gateways, ...d.gateways },
+              };
+              go('settings');
+            },
+            () => go('settings'),
+          ),
+          fs.onSnapshot(fs.doc(db, 'subscriptions', user.uid), (s) => {
+            sub = s.exists() ? s.data() : null;
+            go('sub');
+          }),
+          fs.onSnapshot(
+            fs.query(
+              fs.collection(db, 'subscriptions', user.uid, 'payments'),
+              fs.orderBy('at', 'desc'),
+              fs.limit(24),
+            ),
+            (s) => {
+              payments = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+              if (ready.settings && ready.sub) render();
+            },
+          ),
+        );
+        if (params.get('order')) confirmOrder(params.get('order'));
+      });
+
+      function showSignIn() {
+        const error = el('p', { className: 'error' });
+        const fail = (e) => (error.textContent = e?.message ?? 'Sign-in didn’t work. Try again.');
+        const phone = el('input', { type: 'tel', value: '+960 ', autocomplete: 'tel' });
+        const code = el('input', {
+          inputMode: 'numeric',
+          placeholder: '6-digit code',
+          autocomplete: 'one-time-code',
+        });
+        let confirmation = null;
+        const phoneBox = el('div', { className: 'stack' }, phone);
+        const send = el('button', {
+          textContent: 'Send code',
+          onclick: async () => {
+            try {
+              const verifier = new authMod.RecaptchaVerifier(auth, 'recaptcha', {
+                size: 'invisible',
+              });
+              confirmation = await authMod.signInWithPhoneNumber(
+                auth,
+                phone.value.replace(/\s/g, ''),
+                verifier,
+              );
+              put(
+                phoneBox,
+                code,
+                el('button', {
+                  className: 'primary',
+                  textContent: 'Continue',
+                  onclick: () => confirmation.confirm(code.value.trim()).catch(fail),
+                }),
+              );
+            } catch (e) {
+              fail(e);
+            }
+          },
+        });
+        phoneBox.append(send);
+        const box = el(
+          'div',
+          {},
+          el('h1', { textContent: 'Reyva plans' }),
+          el('p', {
+            className: 'muted',
+            textContent:
+              'Sign in with the same account you use in the Reyva app. Your plan works in the app right away.',
+          }),
+          el(
+            'div',
+            { className: 'stack', style: 'margin-top:18px' },
+            el('button', {
+              className: 'primary',
+              textContent: 'Continue with Google',
+              onclick: () =>
+                authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()).catch(fail),
+            }),
+            el('button', {
+              textContent: 'Continue with Facebook',
+              onclick: () =>
+                authMod.signInWithPopup(auth, new authMod.FacebookAuthProvider()).catch(fail),
+            }),
+            el('p', { className: 'muted center', textContent: 'or with your phone number' }),
+            phoneBox,
+          ),
+          error,
+        );
+        if (emulator) {
+          const email = el('input', { placeholder: 'Email (emulator)', id: 'emu-email' });
+          const pass = el('input', { placeholder: 'Password', type: 'password', id: 'emu-pass' });
+          box.append(
+            el(
+              'div',
+              { className: 'card stack' },
+              el('p', { className: 'muted', textContent: 'Emulator test account' }),
+              email,
+              pass,
+              el('button', {
+                textContent: 'Sign in (emulator)',
+                id: 'emu-signin',
+                onclick: () =>
+                  authMod
+                    .signInWithEmailAndPassword(auth, email.value, pass.value)
+                    .catch(() =>
+                      authMod.createUserWithEmailAndPassword(auth, email.value, pass.value),
+                    )
+                    .catch(fail),
+              }),
+            ),
+          );
+        }
+        put($app, box);
+      }
+
+      // ---- Back from the bank ---------------------------------------------------------------------
+      let result = null;
+      async function confirmOrder(orderId, tries = 0) {
+        result = { status: 'checking' };
+        render();
+        try {
+          const { status } = await call('confirmCheckout', { orderId });
+          if (status === 'pending' && tries < 5) {
+            setTimeout(() => confirmOrder(orderId, tries + 1), 3000);
+            return;
+          }
+          result = { status };
+        } catch (e) {
+          result = { status: 'error', message: e.message };
+        }
+        history.replaceState(null, '', location.pathname + (emulator ? '?emulator=1' : ''));
+        render();
+      }
+
+      // ---- The page ---------------------------------------------------------------------------
+      function current() {
+        const live = sub && sub.status !== 'expired' && ms(sub.accessUntil) > Date.now();
+        return live ? sub : null;
+      }
+
+      function render() {
+        if (!auth.currentUser) return;
+        const cur = current();
+        const mine = cur ? cur.plan : 'free';
+        const store = cur && (cur.source === 'app_store' || cur.source === 'google_play');
+        put(
+          $app,
+          el('h1', { textContent: 'Your Reyva plan' }),
+          resultCard(),
+          planCard(cur),
+          store
+            ? el('p', {
+                className: 'muted',
+                textContent: `This plan was bought in ${SOURCES[cur.source]}. Change or cancel it there.`,
+              })
+            : choose(cur, mine),
+          history_(),
+          el('p', {
+            className: 'muted center',
+            style: 'margin-top:24px',
+            textContent: 'Matching and chatting with your matches are always free, on every plan.',
+          }),
+        );
+      }
+
+      function resultCard() {
+        if (!result) return null;
+        const text = {
+          checking: ['Checking your payment with the bank…', ''],
+          paid: ['Payment received', 'Your plan is ready. Open the Reyva app to use it.'],
+          failed: [
+            'The payment didn’t go through',
+            'Nothing was charged for this try. You can try again below.',
+          ],
+          pending: [
+            'The bank is still processing',
+            'This page updates when it’s done. You can also check back later.',
+          ],
+          error: ['Couldn’t check the payment', result.message ?? 'Try again in a moment.'],
+          'not-found': ['Payment not found', ''],
+        }[result.status] ?? ['Payment', ''];
+        return el(
+          'div',
+          { className: `card${result.status === 'paid' ? ' brand' : ''}`, id: 'result' },
+          el('b', { textContent: text[0] }),
+          text[1] ? el('p', { className: 'muted', textContent: text[1] }) : null,
+        );
+      }
+
+      function planCard(cur) {
+        if (!cur)
+          return el(
+            'div',
+            { className: 'card' },
+            el(
+              'div',
+              { className: 'row' },
+              el('b', { textContent: 'Free' }),
+              el('span', { className: 'pill', textContent: 'Current plan' }),
+            ),
+            el(
+              'ul',
+              { className: 'perks' },
+              ...perks('free', settings.limits).map((p) => el('li', { textContent: p })),
+            ),
+          );
+        const status =
+          cur.status === 'canceling'
+            ? `Ends ${date(ms(cur.periodEnd))}`
+            : cur.status === 'past_due'
+              ? 'Payment due'
+              : 'Active';
+        const gateway = !['app_store', 'google_play'].includes(cur.source);
+        return el(
+          'div',
+          { className: 'card brand', id: 'current' },
+          el(
+            'div',
+            { className: 'row' },
+            el('span', { className: 'muted', textContent: 'Your plan' }),
+            el('span', { className: 'pill', textContent: status }),
+          ),
+          el('div', { style: 'font-size:28px;font-weight:700', textContent: NAMES[cur.plan] }),
+          el('div', {
+            style: 'font-weight:600',
+            textContent: `${money(cur.amount, cur.currency)} / month`,
+          }),
+          el(
+            'div',
+            { className: 'line' },
+            el('span', { textContent: cur.status === 'canceling' ? 'Plan ends' : 'Paid until' }),
+            el('b', { textContent: date(ms(cur.periodEnd)) }),
+          ),
+          el(
+            'div',
+            { className: 'line' },
+            el('span', { textContent: 'Paid with' }),
+            el('b', { textContent: SOURCES[cur.source] ?? cur.source }),
+          ),
+          gateway && cur.status === 'active'
+            ? el('button', {
+                className: 'link',
+                textContent: 'Cancel subscription',
+                onclick: () =>
+                  act(
+                    'cancelSubscription',
+                    'Cancel? You keep your plan until the end of the month you paid for.',
+                  ),
+              })
+            : null,
+          gateway && cur.status === 'canceling'
+            ? el('button', {
+                className: 'link',
+                textContent: 'Keep my plan',
+                onclick: () => act('resumeSubscription'),
+              })
+            : null,
+        );
+      }
+
+      async function act(name, question) {
+        if (question && !confirm(question)) return;
+        try {
+          await call(name, {});
+        } catch (e) {
+          alert(e.message);
+        }
+      }
+
+      function choose(cur, mine) {
+        const renewSoon =
+          cur && (cur.status === 'past_due' || ms(cur.periodEnd) - Date.now() < 7 * DAY);
+        const options = ORDER.slice(1).filter((id) =>
+          !cur
+            ? true
+            : id === mine
+              ? renewSoon || cur.status === 'past_due'
+              : ORDER.indexOf(id) > ORDER.indexOf(mine),
+        );
+        if (!options.length)
+          return el('p', {
+            className: 'muted',
+            textContent: `You can renew from ${date(ms(cur.periodEnd) - 7 * DAY)}.`,
+          });
+        if (!options.includes(state.plan)) state.plan = options[0];
+        const cards = options.map((id) =>
+          el(
+            'button',
+            {
+              className: `choice${state.plan === id ? ' on' : ''}`,
+              onclick: () => {
+                state.plan = id;
+                render();
+              },
+            },
+            el(
+              'div',
+              { style: 'flex:1' },
+              el(
+                'div',
+                { className: 'row' },
+                el('b', { textContent: id === mine ? `Renew ${NAMES[id]}` : NAMES[id] }),
+                id === 'advanced'
+                  ? el('span', { className: 'pill', textContent: 'Most popular' })
+                  : null,
+              ),
+              el('div', {
+                style: 'color:var(--pink);font-weight:600',
+                textContent: `${money(settings.prices[id][state.currency], state.currency)} / month`,
+              }),
+              el(
+                'ul',
+                { className: 'perks' },
+                ...perks(id, settings.limits).map((p) => el('li', { textContent: p })),
+              ),
+            ),
+          ),
+        );
+        const gateways = [
+          ['bml', 'Bank of Maldives', 'Visa, Mastercard, Amex or BML card', '#E30613'],
+          ['mib', 'Maldives Islamic Bank', 'MIB card or Faisa', '#0B6E4F'],
+          ...(emulator ? [['test', 'Test payment', 'Emulator only', '#8B2CFF']] : []),
+        ];
+        const live = (g) => g === 'test' || settings.gateways[g]?.enabled;
+        if (state.gateway && !live(state.gateway)) state.gateway = null;
+        // The server works out the real amount (upgrade credit) when the payment starts.
+        const price = settings.prices[state.plan][state.currency];
+        const unused = cur
+          ? Math.max(0, Math.min(1, (ms(cur.periodEnd) - Date.now()) / (30 * DAY)))
+          : 0;
+        const paid = cur
+          ? cur.currency === state.currency
+            ? cur.amount
+            : settings.prices[cur.plan][state.currency]
+          : 0;
+        const credit =
+          cur && state.plan !== mine ? Math.min(price, Math.round(paid * unused * 100) / 100) : 0;
+        const due = Math.round((price - credit) * 100) / 100;
+        const pay = el('button', {
+          className: 'primary',
+          id: 'pay',
+          disabled: state.busy || !state.gateway,
+          textContent: state.busy ? 'Opening your bank…' : `Pay ${money(due, state.currency)}`,
+          onclick: async () => {
+            state.busy = true;
+            state.error = '';
+            render();
+            try {
+              const r = await call('startCheckout', {
+                plan: state.plan,
+                currency: state.currency,
+                gateway: state.gateway,
+              });
+              location.assign(r.url);
+            } catch (e) {
+              state.busy = false;
+              state.error = e.message;
+              render();
+            }
+          },
+        });
+        return el(
+          'div',
+          {},
+          el('h2', { textContent: cur ? 'Upgrade or renew' : 'Choose a plan' }),
+          el(
+            'div',
+            { className: 'seg' },
+            ...['MVR', 'USD'].map((c) =>
+              el('button', {
+                className: state.currency === c ? 'on' : '',
+                textContent: c === 'MVR' ? 'MVR (Rufiyaa)' : 'USD (Dollar)',
+                onclick: () => {
+                  state.currency = c;
+                  render();
+                },
+              }),
+            ),
+          ),
+          el('div', { className: 'stack', style: 'margin-top:12px' }, ...cards),
+          el(
+            'div',
+            { className: 'card' },
+            el(
+              'div',
+              { className: 'line' },
+              el('span', { textContent: 'Monthly price' }),
+              el('b', { textContent: money(price, state.currency) }),
+            ),
+            credit
+              ? el(
+                  'div',
+                  { className: 'line' },
+                  el('span', { textContent: `Credit for unused ${NAMES[mine]}` }),
+                  el('b', { textContent: `− ${money(credit, state.currency)}` }),
+                )
+              : null,
+            el(
+              'div',
+              { className: 'line' },
+              el('span', { textContent: 'Due today' }),
+              el('b', { textContent: money(due, state.currency) }),
+            ),
+            el(
+              'div',
+              { className: 'line' },
+              el('span', { textContent: 'Paid until' }),
+              el('b', {
+                textContent: date(
+                  (state.plan === mine && cur
+                    ? Math.max(Date.now(), ms(cur.periodEnd))
+                    : Date.now()) +
+                    30 * DAY,
+                ),
+              }),
+            ),
+          ),
+          el('h2', { textContent: 'Pay with' }),
+          el(
+            'div',
+            { className: 'stack' },
+            ...gateways.map(([id, name, detail, color]) =>
+              el(
+                'button',
+                {
+                  className: `choice${state.gateway === id ? ' on' : ''}`,
+                  disabled: !live(id),
+                  onclick: () => {
+                    state.gateway = id;
+                    render();
+                  },
+                },
+                el('span', {
+                  className: 'mark',
+                  style: `background:${color}`,
+                  textContent: id.toUpperCase(),
+                }),
+                el(
+                  'span',
+                  { style: 'flex:1' },
+                  el('b', { textContent: name }),
+                  el('div', { className: 'muted', textContent: detail }),
+                ),
+                live(id)
+                  ? null
+                  : el('span', { className: 'pill warn', textContent: 'Coming soon' }),
+              ),
+            ),
+          ),
+          el('p', {
+            className: 'muted',
+            textContent:
+              'You’ll finish paying on the bank’s secure page. Reyva never sees your card number. Each payment covers one month; renew here before it ends.',
+          }),
+          state.error ? el('p', { className: 'error', textContent: state.error }) : null,
+          el('div', { style: 'margin-top:14px' }, pay),
+        );
+      }
+
+      function history_() {
+        return el(
+          'div',
+          {},
+          el('h2', { textContent: 'Payment history' }),
+          payments.length
+            ? el(
+                'div',
+                { className: 'card' },
+                ...payments.map((p) =>
+                  el(
+                    'div',
+                    {
+                      className: 'row',
+                      style: 'padding:8px 0;border-bottom:1px solid var(--border)',
+                    },
+                    el(
+                      'div',
+                      {},
+                      el('b', { textContent: `${NAMES[p.plan]} · ${date(ms(p.at))}` }),
+                      el('div', {
+                        className: 'muted',
+                        textContent: `${SOURCES[p.source] ?? p.source} · ${p.reference ?? p.id}`,
+                      }),
+                    ),
+                    el(
+                      'div',
+                      { style: 'text-align:right' },
+                      el('b', { textContent: money(p.amount, p.currency) }),
+                      el(
+                        'div',
+                        {},
+                        el('span', {
+                          className: `pill${p.status === 'paid' ? '' : ' warn'}`,
+                          textContent:
+                            p.status === 'paid'
+                              ? 'Paid'
+                              : p.status === 'failed'
+                                ? 'Failed'
+                                : 'Refunded',
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : el('p', { className: 'muted', textContent: 'No payments yet.' }),
+        );
+      }
+    </script>
+  </body>
+</html>

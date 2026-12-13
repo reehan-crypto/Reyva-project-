@@ -1,0 +1,79 @@
+/** Reyva plans (Reehan, 2026-12-13). Matching and messaging stay free on every plan. */
+export type PlanId = 'free' | 'standard' | 'advanced' | 'professional';
+export type PaidPlanId = Exclude<PlanId, 'free'>;
+export type Currency = 'MVR' | 'USD';
+
+/** What a plan unlocks. Enforced on the server; the app only shows it. */
+export type Limits = {
+  /** Likes + passes a day, or null for unlimited. */
+  swipesPerDay: number | null;
+  superLikesPerDay: number;
+  rewind: boolean;
+  likesYou: boolean;
+  priority: boolean;
+};
+
+export type Plan = { id: PlanId; name: string; tagline: string; perks: string[]; limits: Limits };
+
+/** Monthly prices, set by the team on the server (MVR and USD separately). */
+export type Prices = Record<PaidPlanId, Record<Currency, number>>;
+
+/** Where a subscription was bought. Gateways switch on once merchant approval and tests are done. */
+export type PaymentSource = 'app_store' | 'google_play' | 'bml' | 'mib' | 'test';
+export const STORE_SOURCES: PaymentSource[] = ['app_store', 'google_play'];
+
+export type SubscriptionStatus =
+  | 'active' // renews on renewsAt
+  | 'canceling' // cancelled: keeps the plan until endsAt, then Free
+  | 'past_due' // renewal payment failed: still on the plan for a short grace period
+  | 'expired'; // back on Free
+
+export type Subscription = {
+  plan: PaidPlanId;
+  status: SubscriptionStatus;
+  source: PaymentSource;
+  currency: Currency;
+  amount: number;
+  startedAt: number;
+  /** End of the current paid month: the next billing date, or the end date when canceling. */
+  periodEnd: number;
+  /** The plan applies until then (the end of the month, or a short grace period after it). */
+  accessUntil: number;
+};
+
+export type Payment = {
+  id: string;
+  at: number;
+  plan: PaidPlanId;
+  amount: number;
+  /** MVR or USD; a store may charge in another currency. */
+  currency: Currency | string;
+  source: PaymentSource;
+  status: 'paid' | 'failed' | 'refunded';
+  /** Gateway reference, shown for support. */
+  reference: string;
+};
+
+/** A payment option at checkout and whether it can take payments yet. */
+export type GatewayInfo = {
+  id: PaymentSource;
+  name: string;
+  detail: string;
+  currencies: Currency[];
+  live: boolean;
+};
+
+/** Daily numbers of a plan, set by the team in config/billing. null = unlimited swipes. */
+export type DailyLimits = { swipesPerDay: number | null; superLikesPerDay: number };
+
+/** What the team set on the server: prices, daily limits, store product ids. */
+export type BillingSettings = {
+  prices: Prices;
+  limits: Record<PlanId, DailyLimits>;
+  products: Record<PaidPlanId, string>;
+  /** In-app purchase switched on (store accounts set up). */
+  storesLive: boolean;
+};
+
+/** Today's swipes (day like 20261213, Maldives time). */
+export type Usage = { day: number; swipes: number; stars: number };

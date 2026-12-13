@@ -46,6 +46,34 @@ files: they are listed in `.gitignore`.
 - **Android:** in Firebase → Project settings → Service accounts, generate a private key, then
   upload it on expo.dev → Credentials → Android → FCM V1 service account key.
 
+## 4b. Billing (plans and payments)
+
+Everything is off until it's switched on in the admin page → **Billing** (`/admin/`), where the
+team also sets the MVR and USD prices and the daily limits. Keys never go in the admin page or
+in git: put them in `functions/.env` (deployed with the functions).
+
+- **App Store (iPhone app):** in App Store Connect, sign the Paid Apps agreement, create one
+  subscription group with three monthly auto-renewable subscriptions whose ids match the
+  admin page (`reyva.standard.monthly`, `reyva.advanced.monthly`, `reyva.professional.monthly`),
+  and set their prices. Create an In-App Purchase key (Users and Access → Integrations) and set
+  `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (the .p8 text), `APPLE_BUNDLE_ID`
+  (`com.reyva.app`), and `APPLE_SANDBOX=1` while testing. Set App Store Server Notifications
+  (Version 2) to `https://<region>-<project-id>.cloudfunctions.net/appStoreNotifications`.
+- **Google Play (Android app):** create the same three subscriptions with a monthly base plan.
+  In Play Console → Users and permissions, invite the functions' service account
+  (`<project-id>@appspot.gserviceaccount.com`) with "View financial data" and "Manage orders
+  and subscriptions". Set `ANDROID_PACKAGE=com.reyva.app`. Turn on real-time developer
+  notifications to the Pub/Sub topic `play-billing` in the Firebase project.
+- **BML (website checkout):** from the BML merchant portal, put the sandbox `BML_API_KEY` and
+  `BML_APP_ID` in `functions/.env`, switch on "Bank of Maldives" with "test mode" ticked, pay a
+  few test payments at `/checkout/`, then swap in the live keys and untick test mode. Give BML
+  the callback address `https://<region>-<project-id>.cloudfunctions.net/paymentCallback`.
+  The BML module follows BML Connect v2; check it against BML's current merchant docs first.
+- **MIB (website checkout):** waiting for MIB's merchant API documents; the module is a stub.
+- **Website:** members pay at `/checkout/` on Firebase Hosting (or your own domain: set it as
+  "Website address" in the admin page). The app never links to it (App Store and Google Play
+  rules outside the US).
+
 ## 5. Build and send to testers
 
 | Goal | Command |

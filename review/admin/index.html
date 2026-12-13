@@ -331,16 +331,14 @@
         put($tabs);
         put(document.getElementById('who'));
         if (!user) return showSignIn();
-        document
-          .getElementById('who')
-          .append(
-            `${user.email ?? ''} · `,
-            el('button', {
-              className: 'small',
-              textContent: 'Sign out',
-              onclick: () => authMod.signOut(auth),
-            }),
-          );
+        document.getElementById('who').append(
+          `${user.email ?? ''} · `,
+          el('button', {
+            className: 'small',
+            textContent: 'Sign out',
+            onclick: () => authMod.signOut(auth),
+          }),
+        );
         const { claims } = await user.getIdTokenResult(true);
         if (claims.admin !== true) {
           put(
@@ -397,6 +395,7 @@
           ['published', 'Published'],
           ['ended', 'Ended'],
           ['suggestions', 'Suggestions'],
+          ['billing', 'Billing'],
         ];
         put(
           $tabs,
@@ -418,6 +417,7 @@
       function show() {
         stopAll();
         if (view === 'suggestions') showSuggestions();
+        else if (view === 'billing') showBilling();
         else showActivities();
       }
 
@@ -936,6 +936,209 @@
       }
 
       // ---- Suggestions ------------------------------------------------------------------------
+
+      // ---- Billing: prices, daily limits, payment switches --------------------------------------
+      // config/billing. MVR and USD prices are set separately. The app and the website read them
+      // live; a price change applies to new payments (people already paid keep their month).
+      const PLANS = [
+        ['free', 'Free'],
+        ['standard', 'Standard'],
+        ['advanced', 'Advanced'],
+        ['professional', 'Professional'],
+      ];
+      const BILLING_DEFAULTS = {
+        prices: {
+          standard: { MVR: 150, USD: 9.99 },
+          advanced: { MVR: 250, USD: 15.99 },
+          professional: { MVR: 500, USD: 32.99 },
+        },
+        limits: {
+          free: { swipesPerDay: 30, superLikesPerDay: 1 },
+          standard: { swipesPerDay: -1, superLikesPerDay: 3 },
+          advanced: { swipesPerDay: -1, superLikesPerDay: 5 },
+          professional: { swipesPerDay: -1, superLikesPerDay: 10 },
+        },
+        gateways: { bml: { enabled: false, sandbox: true }, mib: { enabled: false } },
+        stores: { appStore: { enabled: false }, googlePlay: { enabled: false } },
+        products: {
+          standard: 'reyva.standard.monthly',
+          advanced: 'reyva.advanced.monthly',
+          professional: 'reyva.professional.monthly',
+        },
+        siteUrl: '',
+      };
+
+      async function showBilling() {
+        const box = el('div', { className: 'detail' }, el('h2', { textContent: 'Billing' }));
+        put($app, box);
+        const ref = fs.doc(db, 'config', 'billing');
+        const stored = (await fs.getDoc(ref)).data() ?? {};
+        const c = structuredClone(BILLING_DEFAULTS);
+        for (const k of Object.keys(c)) {
+          if (stored[k] === undefined) continue;
+          c[k] =
+            typeof c[k] === 'object'
+              ? Object.fromEntries(
+                  Object.entries(c[k]).map(([kk, v]) => [
+                    kk,
+                    typeof v === 'object' ? { ...v, ...stored[k][kk] } : (stored[k][kk] ?? v),
+                  ]),
+                )
+              : stored[k];
+        }
+        const num = (value, step) =>
+          el('input', { type: 'number', min: '0', step, value: String(value) });
+        const check = (checked) => el('input', { type: 'checkbox', checked });
+
+        const prices = {};
+        const priceRows = PLANS.slice(1).map(([id, name]) => {
+          prices[id] = { MVR: num(c.prices[id].MVR, '1'), USD: num(c.prices[id].USD, '0.01') };
+          return el(
+            'div',
+            { className: 'three' },
+            el('div', { style: 'align-self:center;font-weight:600' }, name),
+            field('MVR / month', prices[id].MVR),
+            field('USD / month', prices[id].USD),
+          );
+        });
+        const limits = {};
+        const limitRows = PLANS.map(([id, name]) => {
+          const l = c.limits[id];
+          limits[id] = {
+            unlimited: check(l.swipesPerDay < 0),
+            swipes: num(l.swipesPerDay < 0 ? 30 : l.swipesPerDay, '1'),
+            stars: num(l.superLikesPerDay, '1'),
+          };
+          return el(
+            'div',
+            { className: 'three' },
+            el('div', { style: 'align-self:center;font-weight:600' }, name),
+            field('Swipes a day', limits[id].swipes),
+            field('Super Likes a day', limits[id].stars),
+            el('label', { style: 'grid-column:2' }, limits[id].unlimited, ' Unlimited swipes'),
+          );
+        });
+        const sw = {
+          bml: check(c.gateways.bml.enabled),
+          bmlSandbox: check(c.gateways.bml.sandbox),
+          mib: check(c.gateways.mib.enabled),
+          appStore: check(c.stores.appStore.enabled),
+          googlePlay: check(c.stores.googlePlay.enabled),
+        };
+        const products = Object.fromEntries(
+          PLANS.slice(1).map(([id]) => [id, el('input', { value: c.products[id] })]),
+        );
+        const site = el('input', {
+          value: c.siteUrl,
+          placeholder: 'https://reyva.mv (empty: this Firebase Hosting site)',
+        });
+        const msg = el('p');
+        const save = el('button', { className: 'primary', textContent: 'Save billing settings' });
+        save.onclick = async () => {
+          const out = {
+            prices: {},
+            limits: {},
+            gateways: {
+              bml: { enabled: sw.bml.checked, sandbox: sw.bmlSandbox.checked },
+              mib: { enabled: sw.mib.checked },
+            },
+            stores: {
+              appStore: { enabled: sw.appStore.checked },
+              googlePlay: { enabled: sw.googlePlay.checked },
+            },
+            products: Object.fromEntries(
+              Object.entries(products).map(([k, i]) => [k, i.value.trim()]),
+            ),
+            siteUrl: site.value.trim(),
+            updatedAt: fs.serverTimestamp(),
+            updatedBy: auth.currentUser.uid,
+          };
+          for (const [id] of PLANS.slice(1)) {
+            const mvr = Number(prices[id].MVR.value);
+            const usd = Math.round(Number(prices[id].USD.value) * 100) / 100;
+            if (!(mvr > 0) || !(usd > 0)) {
+              msg.className = 'error';
+              msg.textContent = 'Every price needs to be more than 0.';
+              return;
+            }
+            out.prices[id] = { MVR: mvr, USD: usd };
+          }
+          for (const [id] of PLANS) {
+            const l = limits[id];
+            const swipes = Math.floor(Number(l.swipes.value));
+            const stars = Math.floor(Number(l.stars.value));
+            if (!(swipes >= 0) || !(stars >= 0)) {
+              msg.className = 'error';
+              msg.textContent = 'Daily limits need to be whole numbers, 0 or more.';
+              return;
+            }
+            out.limits[id] = {
+              swipesPerDay: l.unlimited.checked ? -1 : swipes,
+              superLikesPerDay: stars,
+            };
+          }
+          save.disabled = true;
+          try {
+            await fs.setDoc(ref, out);
+            msg.className = 'ok';
+            msg.textContent = 'Saved. The app and the website use the new settings now.';
+          } catch (e) {
+            msg.className = 'error';
+            msg.textContent = `Not saved: ${e.message}`;
+          }
+          save.disabled = false;
+        };
+
+        box.append(
+          el('p', {
+            className: 'muted',
+            textContent:
+              'Monthly prices, set separately in MVR and USD. New prices apply to new payments; people who already paid keep their month. In the App Store and Google Play, prices are set in App Store Connect and Play Console.',
+          }),
+          el(
+            'div',
+            { className: 'card' },
+            el('h3', { textContent: 'Website prices' }),
+            ...priceRows,
+          ),
+          el(
+            'div',
+            { className: 'card' },
+            el('h3', { textContent: 'Daily limits' }),
+            el('p', {
+              className: 'muted',
+              textContent:
+                'Likes and passes count as swipes. Matching and messaging are never limited.',
+            }),
+            ...limitRows,
+          ),
+          el(
+            'div',
+            { className: 'card' },
+            el('h3', { textContent: 'Ways to pay' }),
+            el('p', {
+              className: 'muted',
+              textContent:
+                'Keep each one off until its merchant approval and testing are done. Keys go in the functions environment, never here.',
+            }),
+            el('label', {}, sw.bml, ' Bank of Maldives (website checkout)'),
+            el('label', {}, sw.bmlSandbox, ' BML test mode (sandbox keys)'),
+            el('label', {}, sw.mib, ' Maldives Islamic Bank (website checkout)'),
+            el('label', {}, sw.appStore, ' App Store subscriptions (iPhone app)'),
+            el('label', {}, sw.googlePlay, ' Google Play subscriptions (Android app)'),
+            el('h3', { textContent: 'Store product ids' }),
+            el(
+              'div',
+              { className: 'three' },
+              ...PLANS.slice(1).map(([id, name]) => field(name, products[id])),
+            ),
+            field('Website address (for the bank’s return link)', site),
+          ),
+          el('div', { className: 'row' }, save),
+          msg,
+        );
+      }
+
       function showSuggestions() {
         const box = el(
           'div',

@@ -16,6 +16,9 @@ import {
 import { useRouter } from 'expo-router';
 
 import { BackButton, TextButton } from '@/features/auth/parts';
+import { LimitSheet, useAllowance, useStorePrices } from '@/features/billing';
+import { formatPrice, planWith, untilMidnight } from '@/features/billing/plans';
+import type { PaidPlanId } from '@/features/billing';
 import { SafetySheet } from '@/features/chat/SafetySheet';
 import { askOnce } from '@/features/notifications/PushRegistration';
 import {
@@ -62,7 +65,28 @@ export function ProfileScreen({ me, onTab }: Props) {
   const [deck, setDeck] = useState<DeckProfile[] | null>(null);
   const [sheet, setSheet] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
+  const [limitSheet, setLimitSheet] = useState<'swipes' | 'stars' | null>(null);
   const router = useRouter();
+  // Daily limits of the person's plan (the server rules enforce them; this keeps Home honest).
+  const { swipesLeft, starsLeft, plan: myPlan, now, settings } = useAllowance(me.uid);
+  const storePrices = useStorePrices(settings);
+  const outOfSwipes = swipesLeft === 0;
+  const priceOf = (id: PaidPlanId) =>
+    storePrices[id] ?? formatPrice(settings.prices[id].USD, 'USD');
+  const nextPlan: PaidPlanId | null =
+    myPlan === 'free'
+      ? 'standard'
+      : myPlan === 'standard'
+        ? 'advanced'
+        : myPlan === 'advanced'
+          ? 'professional'
+          : null;
+  const upgradeText =
+    limitSheet === 'swipes'
+      ? `go unlimited with Standard from ${priceOf('standard')} a month`
+      : nextPlan
+        ? `get ${settings.limits[nextPlan].superLikesPerDay} a day with ${planWith(nextPlan, settings.limits).name} from ${priceOf(nextPlan)} a month`
+        : undefined;
 
   // First visit after setup: the phone asks once whether Reyva may send notifications.
   useEffect(() => {
@@ -114,6 +138,8 @@ export function ProfileScreen({ me, onTab }: Props) {
     } else {
       // Saved in the background; a like back turns into a match on the server.
       backend.swipe(me.uid, profile.uid, action).catch(() => undefined);
+      // That was today's last one: say so right away.
+      if (swipesLeft === 1) setLimitSheet('swipes');
     }
     progress.set(0);
     setPhotoIndex(0);
@@ -140,11 +166,56 @@ export function ProfileScreen({ me, onTab }: Props) {
           : action === 'star'
             ? 'up'
             : undefined;
+    if (direction && outOfSwipes) return setLimitSheet('swipes');
+    if (action === 'star' && starsLeft === 0) return setLimitSheet('stars');
     if (direction) setCommand((c) => ({ direction, n: (c?.n ?? 0) + 1 }));
   };
 
   const tabHeight = s(73) + insets.bottom;
   if (!deck) return <ScreenBackground blobs={false} />;
+  if (profile && outOfSwipes) {
+    // Free plan, today's swipes used: the deck waits until Maldives midnight.
+    return (
+      <ScreenBackground blobs={false}>
+        <View style={[styles.empty, { paddingBottom: tabHeight }]}>
+          <KitText
+            style={[styles.heading, { fontSize: s(18), lineHeight: s(27), textAlign: 'center' }]}
+          >
+            That’s today’s swipes
+          </KitText>
+          <KitText
+            style={[styles.hide, { fontSize: s(14), lineHeight: s(21), textAlign: 'center' }]}
+          >
+            {`More people in ${untilMidnight(now)}. Your matches and chats stay free.`}
+          </KitText>
+          <TextButton label="See plans" onPress={() => router.push('/my-profile/billing/plans')} />
+        </View>
+        <View style={styles.tabBar}>
+          <TabBar active="home" onPress={onTab} />
+        </View>
+        <LimitSheet
+          visible={limitSheet !== null}
+          kind={limitSheet ?? 'swipes'}
+          perDay={
+            limitSheet === 'stars'
+              ? settings.limits[myPlan].superLikesPerDay
+              : (settings.limits[myPlan].swipesPerDay ?? 0)
+          }
+          upgradeText={upgradeText}
+          now={now}
+          onUpgrade={() => {
+            setLimitSheet(null);
+            router.push('/my-profile/billing/plans');
+          }}
+          onClose={() => {
+            const kind = limitSheet;
+            setLimitSheet(null);
+            if (kind === 'swipes') onTab?.('chat');
+          }}
+        />
+      </ScreenBackground>
+    );
+  }
   if (!profile) {
     return (
       <ScreenBackground blobs={false}>
@@ -203,6 +274,7 @@ export function ProfileScreen({ me, onTab }: Props) {
             isTop
             photoIndex={photoIndex}
             onPhotoChange={setPhotoIndex}
+            swipeable={!outOfSwipes}
             command={command}
             onAction={onAction}
             onSwiped={onSwiped}
@@ -224,6 +296,26 @@ export function ProfileScreen({ me, onTab }: Props) {
         onDone={() => {
           setSheet(false);
           skip();
+        }}
+      />
+      <LimitSheet
+        visible={limitSheet !== null}
+        kind={limitSheet ?? 'swipes'}
+        perDay={
+          limitSheet === 'stars'
+            ? settings.limits[myPlan].superLikesPerDay
+            : (settings.limits[myPlan].swipesPerDay ?? 0)
+        }
+        upgradeText={upgradeText}
+        now={now}
+        onUpgrade={() => {
+          setLimitSheet(null);
+          router.push('/my-profile/billing/plans');
+        }}
+        onClose={() => {
+          const kind = limitSheet;
+          setLimitSheet(null);
+          if (kind === 'swipes') onTab?.('chat');
         }}
       />
       <PhotoSheet

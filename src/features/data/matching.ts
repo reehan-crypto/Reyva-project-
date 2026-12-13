@@ -68,8 +68,8 @@ export function compatible(me: UserProfile, other: UserProfile) {
 }
 
 /**
- * Builds the deck: compatible people not already swiped, blocked or matched; people who share a
- * language first, nearest first within that; then mixed so one nationality doesn't fill the deck.
+ * Builds the deck: compatible people not already swiped, blocked or matched; Professional plan
+ * profiles first (priority), then people who share a language, nearest first within that; then mixed so one nationality doesn't fill the deck.
  */
 export function buildDeck(
   me: UserProfile,
@@ -85,6 +85,7 @@ export function buildDeck(
     }))
     .sort(
       (a, b) =>
+        Number(!!b.priority) - Number(!!a.priority) ||
         Number(b.sharesLanguage) - Number(a.sharesLanguage) ||
         (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
         a.uid.localeCompare(b.uid),

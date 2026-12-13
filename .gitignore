@@ -52,3 +52,7 @@ firebase/*.plist
 # Firebase emulator logs
 *-debug.log
 firebase-export-*/
+
+# Billing keys (BML, App Store, Google Play): never in git
+functions/.env
+functions/.env.*
