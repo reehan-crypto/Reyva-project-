@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
-import { colors, useKitScale } from '@/theme';
+import { useColors, useKitScale } from '@/theme';
 
 import { tabChatSvg, tabExploreSvg, tabMatchesSvg, tabProfileSvg } from './icons';
 
@@ -21,6 +21,7 @@ const ROW_LEFT = (412 - ROW_WIDTH) / 2;
 
 /** The kit's five-icon bottom tab bar with the purple indicator over the active tab. */
 export function TabBar({ active, onPress }: { active: TabKey; onPress?: (tab: TabKey) => void }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const activeIndex = TABS.findIndex((t) => t.key === active);
@@ -86,6 +87,7 @@ export function TabBar({ active, onPress }: { active: TabKey; onPress?: (tab: Ta
 }
 
 function TabIcon({ tab, size }: { tab: Exclude<TabKey, 'home'>; size: number }) {
+  const colors = useColors();
   const s = useKitScale();
   const xml = {
     explore: tabExploreSvg,
@@ -98,6 +100,7 @@ function TabIcon({ tab, size }: { tab: Exclude<TabKey, 'home'>; size: number }) 
 
 /** The home icon is the kit's logo mark drawn in cloud white (three rounded blocks). */
 function HomeIcon() {
+  const colors = useColors();
   const s = useKitScale();
   const r = s(1.765);
   const block = s(10.909);

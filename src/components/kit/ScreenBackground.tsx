@@ -3,7 +3,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
-import { gradients, useKitScale } from '@/theme';
+import { useKitScale, useTheme } from '@/theme';
 
 import { GradientView } from './GradientView';
 
@@ -23,6 +23,9 @@ type Props = {
 };
 
 export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle, blobs = true }: Props) {
+  const { gradients, scheme } = useTheme();
+  // Light mode keeps the brand glows but softer, so text stays easy to read.
+  const glow = scheme === 'light' ? 0.35 : 1;
   const s = useKitScale();
   return (
     <GradientView gradient={gradients.screen} style={styles.fill}>
@@ -46,8 +49,8 @@ export function ScreenBackground({ children, topBlobStyle, bottomBlobStyle, blob
               r={g.r}
               gradientUnits="userSpaceOnUse"
             >
-              <Stop offset="0" stopColor={g.color} stopOpacity={g.opacity} />
-              <Stop offset="0.5" stopColor={g.color} stopOpacity={g.opacity * 0.4} />
+              <Stop offset="0" stopColor={g.color} stopOpacity={g.opacity * glow} />
+              <Stop offset="0.5" stopColor={g.color} stopOpacity={g.opacity * 0.4 * glow} />
               <Stop offset="1" stopColor={g.color} stopOpacity="0" />
             </RadialGradient>
           ))}

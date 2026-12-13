@@ -9,9 +9,10 @@ import {
   ProgressBars,
   TabBar,
 } from '@/components/kit';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 export default function ProfileParts() {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <View style={{ flex: 1, backgroundColor: colors.offWhite }}>

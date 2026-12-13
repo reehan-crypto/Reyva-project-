@@ -9,7 +9,7 @@ import { AuthProvider } from '@/features/auth';
 import { backend, ProfileProvider } from '@/features/data';
 import { PushRegistration } from '@/features/notifications';
 import { PendingLikes } from '@/features/profile/PendingLikes';
-import { colors, fontFiles } from '@/theme';
+import { fontFiles, ThemeProvider, useTheme } from '@/theme';
 
 export default function RootLayout() {
   // iOS and Android get Poppins embedded at build time (expo-font config plugin);
@@ -18,11 +18,20 @@ export default function RootLayout() {
   if (!loaded) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <ThemeProvider>
+      <Screens />
+    </ThemeProvider>
+  );
+}
+
+function Screens() {
+  const { colors, scheme } = useTheme();
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.night }}>
       <SafeAreaProvider>
         <AuthProvider>
           <ProfileProvider backend={backend}>
-            <StatusBar style="light" />
+            <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
             <PushRegistration />
             <PendingLikes />
             <Stack

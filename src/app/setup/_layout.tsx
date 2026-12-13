@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
 
 import { SetupProvider } from '@/features/setup';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 export default function SetupLayout() {
+  const colors = useColors();
   return (
     <SetupProvider>
       <Stack

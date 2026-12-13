@@ -7,9 +7,9 @@ import { ChipGroup, KitText } from '@/components/kit';
 import { ErrorText, PrimaryButton } from '@/features/auth/parts';
 import { backend, type ReportReason, type UserProfile } from '@/features/data';
 import { Label, ToggleChip } from '@/features/setup';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
-import { confirmAction, t } from './parts';
+import { confirmAction, useText } from './parts';
 
 const chevronSvg =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="m9 6 6 6-6 6" stroke="#B9B0C8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -45,6 +45,8 @@ export function SafetySheet({
   onClose: () => void;
   onDone: (outcome: SafetyOutcome) => void;
 }) {
+  const t = useText();
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const [reason, setReason] = useState<ReportReason>();
@@ -112,7 +114,7 @@ export function SafetySheet({
       >
         {label}
       </KitText>
-      <SvgXml xml={chevronSvg} width={s(20)} height={s(20)} />
+      <SvgXml xml={chevronSvg.replace('#B9B0C8', colors.muted)} width={s(20)} height={s(20)} />
     </Pressable>
   );
 

@@ -9,12 +9,13 @@ import { SvgXml } from 'react-native-svg';
 
 import { KitText, ScreenBackground } from '@/components/kit';
 import { ctaArrowSvg } from '@/components/kit/icons';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 const LOGO_RATIO = 278 / 900;
 
 /** Round back button: 44pt circle, surface fill, the kit's arrow turned to point left. */
 export function BackButton({ onPress }: { onPress?: () => void }) {
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   return (
@@ -36,7 +37,7 @@ export function BackButton({ onPress }: { onPress?: () => void }) {
       })}
     >
       <SvgXml
-        xml={ctaArrowSvg}
+        xml={ctaArrowSvg.replace('#FDFDFD', colors.white)}
         width={s(16)}
         height={s(14.7279)}
         style={{ transform: [{ rotate: '180deg' }] }}
@@ -57,6 +58,7 @@ export function FormScreen({
   children?: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -124,6 +126,7 @@ export function FieldShell({
   focused?: boolean;
   error?: boolean;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <View
@@ -144,6 +147,7 @@ export function FieldShell({
 }
 
 export function ErrorText({ children }: { children?: string | null }) {
+  const colors = useColors();
   const s = useKitScale();
   if (!children) return null;
   return (
@@ -172,6 +176,7 @@ export function PrimaryButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <Pressable
@@ -195,7 +200,7 @@ export function PrimaryButton({
           fontFamily: fonts.semiBold,
           fontSize: s(16),
           lineHeight: s(24),
-          color: colors.white,
+          color: colors.offWhite,
         }}
       >
         {label}
@@ -214,6 +219,7 @@ export function TextButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <Pressable

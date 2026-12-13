@@ -5,13 +5,14 @@ import { KitText } from '@/components/kit';
 import { PrimaryButton } from '@/features/auth/parts';
 import { backend, type UserProfile } from '@/features/data';
 import { CheckRow, Hint, Label, SettingsFrame } from '@/features/setup';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import { push } from './push';
 import { DEFAULT_PREFS, type NotificationPrefs, type PushStatus } from './types';
 
 /** My profile → Notifications: turn notifications on, and choose what they cover. */
 export function NotificationsScreen({ me }: { me: UserProfile }) {
+  const colors = useColors();
   const s = useKitScale();
   const [status, setStatus] = useState<PushStatus | null>(null);
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);

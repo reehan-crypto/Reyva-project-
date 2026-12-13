@@ -22,7 +22,7 @@ import {
   ProgressBars,
   type ProfileAction,
 } from '@/components/kit';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, themed, useKitScale } from '@/theme';
 
 import type { DeckProfile } from '@/features/data';
 import { NameTick } from '@/features/verify/VerifiedTick';
@@ -63,6 +63,7 @@ export function SwipeCard({
   onSwiped,
   progress,
 }: Props) {
+  const styles = useStyles();
   const s = useKitScale();
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -305,18 +306,20 @@ export function SwipeCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  clip: { overflow: 'hidden' },
-  zones: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row' },
-  zone: { flex: 1 },
-  line: { fontFamily: fonts.medium, color: colors.white },
-  bio: { fontFamily: fonts.regular, color: colors.offWhite },
-  more: { fontFamily: fonts.semiBold, color: colors.pink },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    clip: { overflow: 'hidden' },
+    zones: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row' },
+    zone: { flex: 1 },
+    line: { fontFamily: fonts.medium, color: colors.offWhite },
+    bio: { fontFamily: fonts.regular, color: colors.offWhite },
+    more: { fontFamily: fonts.semiBold, color: colors.pink },
+  }),
+);
 
 /** A stored photo is a URL; a demo photo is a bundled image. */
 function toSource(photo: DeckProfile['photos'][number] | undefined) {

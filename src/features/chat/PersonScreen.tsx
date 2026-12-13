@@ -9,7 +9,7 @@ import { BackButton, PrimaryButton } from '@/features/auth/parts';
 import { distanceKm, type DeckProfile, type UserProfile } from '@/features/data';
 import { ProfileDetails } from '@/features/profile/ProfileScreen';
 import { SwipeCard } from '@/features/profile/SwipeCard';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import { SafetySheet } from './SafetySheet';
 import { useMatches } from './useMatches';
@@ -17,6 +17,7 @@ import { NameTick } from '@/features/verify/VerifiedTick';
 
 /** A match's full profile (from Matches or the chat header), with Send a message. */
 export function PersonScreen({ me, matchId }: { me: UserProfile; matchId: string }) {
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { KitText } from '@/components/kit';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import { COUNTRIES, type Country, defaultCountry, flagOf } from './countries';
 import { DEMO_CODE } from './demoService';
@@ -30,6 +30,7 @@ const RESEND_SECONDS = 30;
 
 /** Step 1: country and phone number, then "Send Code". */
 export function PhoneNumberScreen() {
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   const [country, setCountry] = useState<Country>(defaultCountry);
@@ -142,6 +143,7 @@ function CountryPicker({
   onClose: () => void;
   onPick: (c: Country) => void;
 }) {
+  const colors = useColors();
   const s = useKitScale();
   const { width, height } = useWindowDimensions();
   const panelW = Math.min(s(300), width - anchor.x - s(16));
@@ -283,6 +285,7 @@ function CountryPicker({
 
 /** Step 2: the 6-digit code, with resend after 30 seconds. */
 export function PhoneCodeScreen() {
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);

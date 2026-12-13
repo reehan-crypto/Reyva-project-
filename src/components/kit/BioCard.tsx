@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
 import { Chip } from './Chip';
 import { GradientView } from './GradientView';
@@ -8,6 +8,7 @@ import { KitText } from './KitText';
 
 /** The purple Bio card under the profile photo: heading, bio text and yellow chips. */
 export function BioCard({ bio, tags }: { bio: string; tags: string[] }) {
+  const colors = useColors();
   const s = useKitScale();
   return (
     <GradientView

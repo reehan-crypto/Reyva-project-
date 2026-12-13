@@ -15,9 +15,9 @@ import { KitText, ScreenBackground } from '@/components/kit';
 import { ctaArrowSvg } from '@/components/kit/icons';
 import { BackButton } from '@/features/auth/parts';
 import { backend, type ChatMessage, MAX_MESSAGE_LENGTH, type UserProfile } from '@/features/data';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
-import { Avatar, t } from './parts';
+import { Avatar, useText } from './parts';
 import { SafetySheet } from './SafetySheet';
 import { dayMonth, needsSeparator, separatorTime } from './time';
 import { useMatches } from './useMatches';
@@ -28,6 +28,8 @@ const moreSvg =
 
 /** One chat: live messages, "Seen", message field and send button. */
 export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: string }) {
+  const t = useText();
+  const colors = useColors();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -124,7 +126,7 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
             disabled={!other}
             onPress={() => setSheet(true)}
           >
-            <SvgXml xml={moreSvg} width={s(24)} height={s(24)} />
+            <SvgXml xml={moreSvg.replace('#F7F4FF', colors.white)} width={s(24)} height={s(24)} />
           </Pressable>
         </View>
 
@@ -164,7 +166,14 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
                     borderColor: colors.border,
                   }}
                 >
-                  <KitText selectable style={[t.body, { fontSize: s(15), lineHeight: s(22) }]}>
+                  <KitText
+                    selectable
+                    style={[
+                      t.body,
+                      { fontSize: s(15), lineHeight: s(22) },
+                      mine && { color: colors.offWhite },
+                    ]}
+                  >
                     {m.text}
                   </KitText>
                 </View>

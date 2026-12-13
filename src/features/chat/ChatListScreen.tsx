@@ -4,15 +4,17 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { KitText } from '@/components/kit';
 import type { UserProfile } from '@/features/data';
 import { Label } from '@/features/setup';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
-import { Avatar, EmptyNote, t, TabScreen } from './parts';
+import { Avatar, EmptyNote, useText, TabScreen } from './parts';
 import { listTime } from './time';
 import { splitChats, useMatches } from './useMatches';
 import { NameTick } from '@/features/verify/VerifiedTick';
 
 /** Chat tab: new matches row, then conversations with the newest message first. */
 export function ChatListScreen({ me }: { me: UserProfile }) {
+  const t = useText();
+  const colors = useColors();
   const s = useKitScale();
   const router = useRouter();
   const items = useMatches(me);
@@ -101,7 +103,11 @@ export function ChatListScreen({ me }: { me: UserProfile }) {
                     }}
                   >
                     <KitText
-                      style={{ fontFamily: fonts.semiBold, fontSize: s(12), color: colors.white }}
+                      style={{
+                        fontFamily: fonts.semiBold,
+                        fontSize: s(12),
+                        color: colors.offWhite,
+                      }}
                     >
                       {unread > 99 ? '99+' : unread}
                     </KitText>

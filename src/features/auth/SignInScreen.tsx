@@ -23,7 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { GradientView, KitText, ScreenBackground, SocialButton } from '@/components/kit';
-import { colors, fonts, gradients, KIT_HEIGHT, useKitScale } from '@/theme';
+import { fonts, gradients, KIT_HEIGHT, themed, useColors, useKitScale } from '@/theme';
 
 import { auth } from './service';
 import { SignInCancelled } from './types';
@@ -54,6 +54,8 @@ const PHOTOS = [
 type Provider = 'google' | 'facebook' | 'phone';
 
 export function SignInScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useKitScale();
   const router = useRouter();
   const { height } = useWindowDimensions();
@@ -298,6 +300,8 @@ function DemoProviderNotice({
   onCancel: () => void;
   onContinue: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useKitScale();
   const name = provider ? PROVIDER_NAME[provider] : '';
   return (
@@ -352,20 +356,22 @@ function DemoProviderNotice({
   );
 }
 
-const styles = StyleSheet.create({
-  panel: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    right: 0,
-    overflow: 'hidden',
-    borderTopWidth: 0,
-    borderColor: colors.border,
-  },
-  link: { textDecorationLine: 'underline' },
-  scrim: { flex: 1, backgroundColor: '#000A', alignItems: 'center', justifyContent: 'center' },
-  dialogButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    panel: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      right: 0,
+      overflow: 'hidden',
+      borderTopWidth: 0,
+      borderColor: colors.border,
+    },
+    link: { textDecorationLine: 'underline' },
+    scrim: { flex: 1, backgroundColor: '#000A', alignItems: 'center', justifyContent: 'center' },
+    dialogButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  }),
+);
 
 /** Fade in (and rise by dy, or grow from scale) over [from, to] of the entrance. */
 function useRise(p: SharedValue<number>, from: number, to: number, dy: number, scale = 1) {

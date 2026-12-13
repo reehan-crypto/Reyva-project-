@@ -37,6 +37,8 @@ npx eas-cli@latest build --profile development --platform android
 - `assets/kit/` kit artwork with built-in shadows (blobs, tab bar, Google badge), exported at 1x/2x/3x
 - `assets/fonts/` Poppins, named by PostScript name so one family name works on iOS and Android
 
+Light and dark: `src/theme/colors.ts` has a dark and a light palette with the same roles. Components read them with `useColors()` or `themed((colors) => StyleSheet.create(...))`, never a fixed import. `white` is the main text colour on the screen background (dark text in light mode); use `offWhite` for text on photos, the brand gradient or violet/pink fills, which stays light in both. People pick Light, Dark or Same as phone in My profile → Appearance; the choice is kept on the phone (`reyva.appearance`), and Dark is the default.
+
 Layouts are written in kit units (the kit frames are 412 × 917) and scaled to the screen width with `useKitScale()`.
 
 During development, `/?stage=0` … `/?stage=5` freezes the intro on one of the kit's frames (logo 1, logo 2, logo 3, app name, animation, splash) for side-by-side checks.

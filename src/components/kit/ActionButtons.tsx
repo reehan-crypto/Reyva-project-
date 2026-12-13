@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { colors, gradients, useKitScale } from '@/theme';
+import { gradients, useColors, useKitScale } from '@/theme';
 
 import { GradientView } from './GradientView';
 import { chatCircleSvg, heartSvg, passSvg, starSvg } from './icons';
@@ -18,6 +18,7 @@ const LABELS: Record<ProfileAction, string> = {
 
 /** One of the four round buttons docked at the bottom of the profile card. */
 export function ActionButton({ action, onPress }: { action: ProfileAction; onPress?: () => void }) {
+  const colors = useColors();
   const s = useKitScale();
   const size = s(50);
 

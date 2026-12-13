@@ -28,7 +28,7 @@ import {
   type SwipeAction,
   type UserProfile,
 } from '@/features/data';
-import { colors, fonts, useKitScale } from '@/theme';
+import { fonts, themed, useKitScale } from '@/theme';
 
 import { holdLike, pendingLikes } from './pendingLikes';
 import { PhotoSheet } from './PhotoSheet';
@@ -50,6 +50,7 @@ type Props = {
  * the order of the matching rules; each swipe is saved.
  */
 export function ProfileScreen({ me, onTab }: Props) {
+  const styles = useStyles();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -254,6 +255,7 @@ export function ProfileDetails({
   /** Opens the Hide and Report sheet. */
   onHideReport?: () => void;
 }) {
+  const styles = useStyles();
   const s = useKitScale();
   const shared = new Set((viewer?.interests ?? []).map((i) => i.toLowerCase()));
   return (
@@ -342,6 +344,7 @@ export function ProfileDetails({
 
 /** "Preview": your own profile as other people see it. */
 export function ProfilePreview({ me }: { me: UserProfile }) {
+  const styles = useStyles();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -389,6 +392,7 @@ export function ProfilePreview({ me }: { me: UserProfile }) {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useStyles();
   const s = useKitScale();
   return (
     <View style={{ marginTop: s(32) }}>
@@ -400,22 +404,24 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const styles = StyleSheet.create({
-  heading: { fontFamily: fonts.semiBold, color: colors.heading },
-  recommend: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.recommendBorder,
-  },
-  recommendText: { fontFamily: fonts.regular, color: colors.white },
-  hide: { fontFamily: fonts.regular, color: colors.mutedText },
-  tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-    gap: 12,
-  },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    heading: { fontFamily: fonts.semiBold, color: colors.heading },
+    recommend: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: colors.recommendBorder,
+    },
+    recommendText: { fontFamily: fonts.regular, color: colors.white },
+    hide: { fontFamily: fonts.regular, color: colors.mutedText },
+    tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+    empty: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 40,
+      gap: 12,
+    },
+  }),
+);

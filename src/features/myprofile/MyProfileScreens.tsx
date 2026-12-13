@@ -23,7 +23,7 @@ import {
   InterestsEditor,
   ToggleChip,
 } from '@/features/setup';
-import { colors, fonts, gradients, useKitScale } from '@/theme';
+import { appearanceLabel, fonts, gradients, useKitScale, useTheme } from '@/theme';
 
 import { CompleteProfileCard } from './CompleteProfileCard';
 import { NameTick, VerifyCard } from '@/features/verify';
@@ -49,6 +49,7 @@ function confirm(title: string, message: string, action: string, onYes: () => vo
 /* ---------- My profile tab ---------- */
 
 export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: TabKey) => void }) {
+  const { colors, appearance } = useTheme();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -83,7 +84,7 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
       },
     );
 
-  const row = (label: string, onPress?: () => void, danger?: boolean) => (
+  const row = (label: string, onPress?: () => void, danger?: boolean, value?: string) => (
     <Pressable
       key={label}
       accessibilityRole="button"
@@ -110,7 +111,16 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
       >
         {label}
       </KitText>
-      {danger ? null : <SvgXml xml={chevronSvg} width={s(20)} height={s(20)} />}
+      {danger ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(6) }}>
+          {value ? (
+            <KitText style={{ fontFamily: fonts.regular, fontSize: s(14), color: colors.muted }}>
+              {value}
+            </KitText>
+          ) : null}
+          <SvgXml xml={chevronSvg.replace('#B9B0C8', colors.muted)} width={s(20)} height={s(20)} />
+        </View>
+      )}
     </Pressable>
   );
 
@@ -195,6 +205,12 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
         >
           {row('Match preferences', () => router.push('/my-profile/preferences'))}
           {row('Notifications', () => router.push('/my-profile/notifications'))}
+          {row(
+            'Appearance',
+            () => router.push('/my-profile/appearance'),
+            false,
+            appearanceLabel(appearance),
+          )}
           {row('Blocked people', () => router.push('/my-profile/blocked'))}
           {row('Terms & Conditions', () => router.push('/legal/terms'))}
           {row('Privacy Policy', () => router.push('/legal/privacy'))}
