@@ -43,11 +43,12 @@ export function messageNote(matchId: string, from: string, text: string, preview
  */
 export async function notify(
   uid: string,
-  kind: 'matches' | 'messages',
+  /** `account` notes (ID verification results) are always sent. */
+  kind: 'matches' | 'messages' | 'account',
   note: (prefs: Prefs) => PushNote,
 ) {
   const { prefs, tokens } = await pushInfo(uid);
-  if (!prefs[kind]) return;
+  if (kind !== 'account' && !prefs[kind]) return;
   const content = note(prefs);
   if (process.env.FUNCTIONS_EMULATOR === 'true') {
     await getFirestore()

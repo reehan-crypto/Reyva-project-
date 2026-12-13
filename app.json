@@ -58,7 +58,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Reyva uses your photos so you can add them to your profile.",
-          "cameraPermission": "Reyva uses the camera so you can take profile photos.",
+          "cameraPermission": "Reyva uses the camera so you can take profile photos and, if you choose to verify your profile, photos of your ID.",
           "microphonePermission": false
         }
       ],

@@ -21,6 +21,7 @@ import { Avatar, t } from './parts';
 import { SafetySheet } from './SafetySheet';
 import { dayMonth, needsSeparator, separatorTime } from './time';
 import { useMatches } from './useMatches';
+import { NameTick } from '@/features/verify/VerifiedTick';
 
 const moreSvg =
   '<svg width="24" height="24" viewBox="0 0 24 24" fill="#F7F4FF" xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
@@ -104,9 +105,13 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
           >
             <Avatar photo={other?.photos[0]} size={44} />
             <View style={{ flex: 1 }}>
-              <KitText style={{ fontFamily: fonts.semiBold, fontSize: s(17), color: colors.white }}>
-                {other?.name ?? ''}
-              </KitText>
+              <NameTick verified={other?.verified} size={s(16)} gap={s(6)}>
+                <KitText
+                  style={{ fontFamily: fonts.semiBold, fontSize: s(17), color: colors.white }}
+                >
+                  {other?.name ?? ''}
+                </KitText>
+              </NameTick>
               <KitText style={[t.sub, { fontSize: s(12) }]}>
                 {item ? `Matched on ${dayMonth(item.match.createdAt)}` : ''}
               </KitText>

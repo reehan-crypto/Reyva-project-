@@ -64,6 +64,17 @@ export function parseBirthday(b: SetupDraft['birthday']) {
   return { year, month, day };
 }
 
+/**
+ * A birthday field is complete and focus can move on: two digits, or one digit that can't start
+ * a two-digit day (4-9) or month (2-9).
+ */
+export function birthdayPartDone(part: 'day' | 'month' | 'year', v: string) {
+  if (part === 'year') return v.length === 4;
+  if (v.length >= 2) return true;
+  const n = Number(v);
+  return v.length === 1 && (part === 'day' ? n >= 4 : n >= 2);
+}
+
 /** Why the basics can't be finished yet, or null when they can. */
 export function basicsProblem(d: SetupDraft): string | null {
   if (!d.name.trim()) return 'Enter your first name.';

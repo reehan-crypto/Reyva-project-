@@ -9,6 +9,7 @@ import { colors, fonts, useKitScale } from '@/theme';
 import { Avatar, EmptyNote, t, TabScreen } from './parts';
 import { listTime } from './time';
 import { splitChats, useMatches } from './useMatches';
+import { NameTick } from '@/features/verify/VerifiedTick';
 
 /** Chat tab: new matches row, then conversations with the newest message first. */
 export function ChatListScreen({ me }: { me: UserProfile }) {
@@ -65,11 +66,15 @@ export function ChatListScreen({ me }: { me: UserProfile }) {
             >
               <Avatar photo={other!.photos[0]} size={56} />
               <View style={{ flex: 1 }}>
-                <KitText
-                  style={{ fontFamily: fonts.semiBold, fontSize: s(16), color: colors.white }}
-                >
-                  {other!.name}
-                </KitText>
+                <View style={{ flexDirection: 'row' }}>
+                  <NameTick verified={other!.verified} size={s(15)} gap={s(6)}>
+                    <KitText
+                      style={{ fontFamily: fonts.semiBold, fontSize: s(16), color: colors.white }}
+                    >
+                      {other!.name}
+                    </KitText>
+                  </NameTick>
+                </View>
                 <KitText
                   numberOfLines={1}
                   style={{

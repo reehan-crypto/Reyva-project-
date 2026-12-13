@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -16,6 +16,7 @@ import Animated, {
 
 import {
   ActionTray,
+  Chip,
   GradientView,
   KitText,
   ProgressBars,
@@ -24,6 +25,7 @@ import {
 import { colors, fonts, gradients, useKitScale } from '@/theme';
 
 import type { DeckProfile } from '@/features/data';
+import { NameTick } from '@/features/verify/VerifiedTick';
 
 export type SwipeDirection = 'left' | 'right' | 'up';
 
@@ -140,6 +142,9 @@ export function SwipeCard({
 
   const photos = profile.photos;
   const k = s(1);
+  // Bio on the card (option A, Reehan 2026-12-13): two lines under the name, More opens it all.
+  const bio = profile.bio.trim();
+  const [bioOpen, setBioOpen] = useState(false);
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
@@ -208,19 +213,88 @@ export function SwipeCard({
           <ProgressBars count={photos.length} active={photoIndex} />
         </View>
 
-        <View pointerEvents="none" style={{ position: 'absolute', left: s(24), top: s(449) }}>
-          {[`${profile.age},`, profile.name, placeLine(profile)].map((line) => (
-            <KitText
-              key={line}
-              numberOfLines={1}
-              style={[
-                styles.line,
-                { fontSize: 20 * k, lineHeight: 24 * k, height: 30 * k, width: s(320) },
-              ]}
-            >
-              {line}
-            </KitText>
+        {bioOpen ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close bio"
+            onPress={() => setBioOpen(false)}
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: '#08060EB8',
+                borderTopLeftRadius: s(15),
+                borderTopRightRadius: s(15),
+                borderBottomLeftRadius: s(35),
+                borderBottomRightRadius: s(35),
+              },
+            ]}
+          />
+        ) : null}
+
+        {/* Anchored above the tray, so it grows upwards when the bio opens. */}
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: s(24), bottom: s(85) }}>
+          {[`${profile.age},`, profile.name, placeLine(profile)].map((line, i) => (
+            <NameTick key={line} verified={i === 1 && profile.verified} size={22 * k} gap={8 * k}>
+              <KitText
+                numberOfLines={1}
+                style={[
+                  styles.line,
+                  {
+                    fontSize: 20 * k,
+                    lineHeight: 24 * k,
+                    height: 30 * k,
+                    // Room for the tick after a long name.
+                    maxWidth: i === 1 && profile.verified ? s(290) : s(320),
+                    width: i === 1 && profile.verified ? undefined : s(320),
+                  },
+                ]}
+              >
+                {line}
+              </KitText>
+            </NameTick>
           ))}
+          {bio ? (
+            <View style={{ width: s(320), marginTop: s(4) }}>
+              <ScrollView
+                style={{ maxHeight: bioOpen ? s(330) : undefined }}
+                scrollEnabled={bioOpen}
+                showsVerticalScrollIndicator={false}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={bioOpen ? bio : `Bio: ${bio}. Read full bio`}
+                  onPress={() => setBioOpen((o) => !o)}
+                >
+                  <KitText
+                    numberOfLines={bioOpen ? undefined : 2}
+                    style={[styles.bio, { fontSize: s(14), lineHeight: s(20) }]}
+                  >
+                    {bio}
+                  </KitText>
+                </Pressable>
+                {bioOpen && profile.bioTags.length ? (
+                  <View
+                    style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s(8), marginTop: s(10) }}
+                  >
+                    {profile.bioTags.map((tag) => (
+                      <Chip key={tag} label={tag} variant="bio" />
+                    ))}
+                  </View>
+                ) : null}
+              </ScrollView>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={bioOpen ? 'Show less of the bio' : 'Read full bio'}
+                hitSlop={10}
+                onPress={() => setBioOpen((o) => !o)}
+                style={{ alignSelf: 'flex-start', marginTop: s(bioOpen ? 8 : 2) }}
+              >
+                <KitText style={[styles.more, { fontSize: s(14), lineHeight: s(20) }]}>
+                  {bioOpen ? 'Less' : 'More'}
+                </KitText>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <View style={{ position: 'absolute', left: s(9), top: s(553) }}>
@@ -240,6 +314,8 @@ const styles = StyleSheet.create({
   zones: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row' },
   zone: { flex: 1 },
   line: { fontFamily: fonts.medium, color: colors.white },
+  bio: { fontFamily: fonts.regular, color: colors.offWhite },
+  more: { fontFamily: fonts.semiBold, color: colors.pink },
 });
 
 /** A stored photo is a URL; a demo photo is a bundled image. */

@@ -6,6 +6,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function strings(list, max) { return list is list && list.size() <= max; }
+    // Reyva team members who review ID verification (custom claim set by functions/scripts).
+    function reviewer() { return signedIn() && request.auth.token.get('reviewer', false) == true; }
 
     // Public profile. Anyone signed in may read; only the owner writes, with sane values.
     match /users/{uid} {
@@ -30,12 +32,18 @@ service cloud.firestore {
           && (p.nationalityPref.mode == 'all' || strings(p.nationalityPref.nationalities, 50))
           && p.setupComplete is bool
           // Shown on Home only with the basics and a photo (explore-first onboarding).
-          && p.visible == (p.setupComplete && p.photos.size() > 0);
+          && p.visible == (p.setupComplete && p.photos.size() > 0)
+          // Only the server gives the verified tick; changing your first name removes it.
+          && p.get('verified', false) == (resource != null
+            && resource.data.get('verified', false)
+            && p.name == resource.data.name);
       }
 
-      // Birthday and other private details: owner only.
+      // Birthday and other private details: owner only (reviewers read the birthday to check
+      // it against the ID).
       match /private/{docId} {
         allow read, write: if isMe(uid);
+        allow get: if reviewer() && docId == 'info';
       }
       // People hidden from this person: blocks either way (written by the server) or "Hide this
       // profile" (written by the person, who can't touch the server's block entries).
@@ -97,6 +105,40 @@ service cloud.firestore {
       allow create: if signedIn()
         && blockId == request.auth.uid + '_' + request.resource.data.to
         && request.resource.data.from == request.auth.uid;
+    }
+
+    // ID verification requests: `verifications/{uid}`. The person submits (with a photo on their
+    // profile, ID photos in their private storage folder) and reads their status; reviewers read
+    // and decide. The server sets the tick and deletes the ID photos (onVerificationDecided).
+    match /verifications/{uid} {
+      allow read: if isMe(uid) || reviewer();
+      allow create, update: if isMe(uid)
+        && (resource == null || resource.data.status != 'pending')
+        && get(/databases/$(database)/documents/users/$(uid)).data.photos.size() > 0
+        && validRequest(request.resource.data);
+      allow update: if reviewer()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reason', 'note', 'reviewedAt', 'reviewer'])
+        && ((request.resource.data.status == 'approved'
+            && request.resource.data.get('reason', null) == null)
+          || (request.resource.data.status == 'rejected' && request.resource.data.reason in
+            ['blurry', 'expired', 'not-government-id', 'details-mismatch', 'face-mismatch', 'other']))
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() <= 300
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.reviewer == request.auth.uid;
+
+      function validRequest(v) {
+        return v.keys().hasOnly(['uid', 'status', 'idType', 'files', 'submittedAt'])
+          && v.uid == uid
+          && v.status == 'pending'
+          && v.idType in ['passport', 'national-id', 'driving-licence']
+          && v.files is list && v.files.size() >= 1 && v.files.size() <= 2
+          && v.files[0].matches('verification/' + uid + '/[^/]+')
+          && (v.files.size() == 1 || v.files[1].matches('verification/' + uid + '/[^/]+'))
+          && v.submittedAt == request.time;
+      }
     }
 
     // Reports go to the Reyva team; the reporter can file but not read them.

@@ -2,9 +2,13 @@
   "name": "reyva-functions",
   "private": true,
   "main": "lib/index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
     "build": "tsc",
+    "pretest": "npm run build",
+    "reviewer": "tsx scripts/set-reviewer.ts",
     "test": "firebase emulators:exec --only auth,firestore,storage,functions --project demo-reyva \"tsx --test 'tests/**/*.test.ts'\""
   },
   "dependencies": {
