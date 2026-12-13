@@ -85,6 +85,15 @@ backend (`src/features/data/demoBackend.ts`) with sample people that follows the
   (`visible` on the profile, checked by the rules); their likes are kept on the phone and sent
   once they add a photo (`src/features/profile/pendingLikes.ts`). My profile shows "Complete your
   profile" until photos, nationality, languages, interests, bio and location are filled in.
+- Verified profiles (`src/features/verify`): optional. People upload a photo of a government ID
+  (private Storage folder `verification/{uid}/`, readable only by reviewers) and the request goes
+  to `verifications/{uid}`. The Reyva team reviews it on the review page (`review/`, Firebase
+  Hosting). `onVerificationDecided` sets the public `verified` tick, deletes the ID photos and
+  notifies the person; `expireVerifications` deletes unreviewed ID photos after 30 days. Changing
+  your first name removes the tick. In the web preview, a request is approved after 5 seconds.
+- Review team: mark someone as a reviewer by the email they sign in with
+  (`cd functions && GOOGLE_APPLICATION_CREDENTIALS=key.json npm run reviewer -- add <email>`),
+  deploy the page with `npx firebase deploy --only hosting`, and open the project's Hosting URL.
 - Going live: the project must be on the Blaze (pay as you go) plan, which Cloud Storage and
   Cloud Functions require; then `npx firebase deploy --only firestore,storage,functions`.
 

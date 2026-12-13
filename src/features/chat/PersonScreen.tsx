@@ -13,6 +13,7 @@ import { colors, fonts, useKitScale } from '@/theme';
 
 import { SafetySheet } from './SafetySheet';
 import { useMatches } from './useMatches';
+import { NameTick } from '@/features/verify/VerifiedTick';
 
 /** A match's full profile (from Matches or the chat header), with Send a message. */
 export function PersonScreen({ me, matchId }: { me: UserProfile; matchId: string }) {
@@ -47,17 +48,19 @@ export function PersonScreen({ me, matchId }: { me: UserProfile; matchId: string
           style={{ flexDirection: 'row', alignItems: 'center', gap: s(14), marginBottom: s(20) }}
         >
           <BackButton onPress={back} />
-          <KitText
-            accessibilityRole="header"
-            style={{
-              fontFamily: fonts.bold,
-              fontSize: s(24),
-              lineHeight: s(32),
-              color: colors.white,
-            }}
-          >
-            {other.name}
-          </KitText>
+          <NameTick verified={other.verified} size={s(22)} gap={s(8)}>
+            <KitText
+              accessibilityRole="header"
+              style={{
+                fontFamily: fonts.bold,
+                fontSize: s(24),
+                lineHeight: s(32),
+                color: colors.white,
+              }}
+            >
+              {other.name}
+            </KitText>
+          </NameTick>
         </View>
         <View style={{ height: s(634) }}>
           <SwipeCard

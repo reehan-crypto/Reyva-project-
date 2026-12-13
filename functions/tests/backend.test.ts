@@ -493,3 +493,178 @@ describe('photo storage', () => {
     await assertFails(notImage.put(png, { contentType: 'text/plain' }).then((r) => r));
   });
 });
+
+describe('ID verification', () => {
+  const jpg = new Uint8Array([255, 216, 255, 224]);
+  // The functions use the project's default bucket, as they do in production.
+  const BUCKET = 'gs://demo-reyva.appspot.com';
+  const storageAs = (uid: string, claims?: Record<string, unknown>) =>
+    env.authenticatedContext(uid, claims).storage(BUCKET);
+  const rev = () => env.authenticatedContext('rev', { reviewer: true }).firestore();
+  const request = (uid: string, files = [`verification/${uid}/front.jpg`]) => ({
+    uid,
+    status: 'pending',
+    idType: 'national-id',
+    files,
+    submittedAt: now(),
+  });
+  const asServer = (fn: (f: firebase.firestore.Firestore) => Promise<unknown>) =>
+    env.withSecurityRulesDisabled((ctx) => fn(ctx.firestore()).then(() => undefined));
+  const pushes = async (uid: string) => {
+    let out: Record<string, unknown>[] = [];
+    await asServer(async (f) => {
+      const snap = await f.collection('debugPushes').where('uid', '==', uid).get();
+      out = snap.docs.map((d) => d.data());
+    });
+    return out;
+  };
+
+  it('needs a profile photo; the person reads their own request, nobody else but reviewers', async () => {
+    await asServer((f) => f.doc('users/vee').set(profile('vee', { photos: [], visible: false })));
+    await assertFails(db('vee').doc('verifications/vee').set(request('vee')));
+    await seed('vee');
+    await assertSucceeds(db('vee').doc('verifications/vee').set(request('vee')));
+    await assertSucceeds(db('vee').doc('verifications/vee').get());
+    await assertFails(db('bob').doc('verifications/vee').get());
+    await assertSucceeds(rev().doc('verifications/vee').get());
+    // Files must be in the person's own folder; no second request while one is pending.
+    await assertFails(
+      db('bob')
+        .doc('verifications/bob')
+        .set(request('bob', ['verification/vee/front.jpg'])),
+    );
+    await assertFails(db('vee').doc('verifications/vee').set(request('vee')));
+  });
+
+  it('only reviewers decide, and nobody can give themselves the tick', async () => {
+    await seed('wes');
+    await db('wes').doc('verifications/wes').set(request('wes'));
+    await assertFails(db('wes').doc('verifications/wes').update({ status: 'approved' }));
+    await assertFails(
+      db('wes')
+        .doc('users/wes')
+        .set(profile('wes', { verified: true })),
+    );
+    await assertFails(
+      rev().doc('verifications/wes').update({
+        status: 'rejected',
+        reason: 'not-a-reason',
+        reviewedAt: now(),
+        reviewer: 'rev',
+      }),
+    );
+    // Reviewers can read the birthday to compare it with the ID; other people cannot.
+    await asServer((f) =>
+      f.doc('users/wes/private/info').set({ birthday: { year: 1998, month: 3, day: 14 } }),
+    );
+    await assertSucceeds(rev().doc('users/wes/private/info').get());
+    await assertFails(db('bob').doc('users/wes/private/info').get());
+  });
+
+  it('approval gives the tick, deletes the ID photos and tells the person', async () => {
+    await seed('xia');
+    const front = storageAs('xia').ref('verification/xia/front.jpg');
+    await assertSucceeds(front.put(jpg, { contentType: 'image/jpeg' }).then((r) => r));
+    // The person can't read their ID back; other people can't upload into their folder.
+    await assertFails(front.getDownloadURL());
+    const intruder = storageAs('bob').ref('verification/xia/x.jpg');
+    await assertFails(intruder.put(jpg, { contentType: 'image/jpeg' }).then((r) => r));
+    const reviewerRef = storageAs('rev', { reviewer: true }).ref('verification/xia/front.jpg');
+    await assertSucceeds(reviewerRef.getMetadata());
+
+    await db('xia').doc('verifications/xia').set(request('xia'));
+    await assertSucceeds(
+      rev()
+        .doc('verifications/xia')
+        .update({ status: 'approved', reviewedAt: now(), reviewer: 'rev' }),
+    );
+    const user = await waitFor(async () => {
+      let v: Record<string, unknown> | undefined;
+      await asServer(async (f) => {
+        const d = (await f.doc('users/xia').get()).data();
+        if (d?.verified) v = d;
+      });
+      return v;
+    });
+    assert.equal(user.verified, true);
+    const [note] = await waitFor(async () => {
+      const n = await pushes('xia');
+      return n.length ? n : undefined;
+    });
+    assert.equal(note.title, "You're verified ✓");
+    // The ID photo is gone (not just hidden).
+    await waitFor(async () =>
+      reviewerRef.getMetadata().then(
+        () => undefined,
+        (e: Error) => (/object-not-found/.test(String(e)) ? true : undefined),
+      ),
+    );
+
+    // Keeping the same name keeps the tick; a new first name must drop it.
+    await assertSucceeds(
+      db('xia')
+        .doc('users/xia')
+        .set(profile('xia', { verified: true })),
+    );
+    await assertFails(
+      db('xia')
+        .doc('users/xia')
+        .set(profile('xia', { verified: true, name: 'Xiang' })),
+    );
+    await assertSucceeds(
+      db('xia')
+        .doc('users/xia')
+        .set(profile('xia', { verified: false, name: 'Xiang' })),
+    );
+  });
+
+  it('a rejection gives a reason, tells the person, and they can try again', async () => {
+    await seed('yan');
+    await db('yan').doc('verifications/yan').set(request('yan'));
+    await assertSucceeds(
+      rev().doc('verifications/yan').update({
+        status: 'rejected',
+        reason: 'blurry',
+        reviewedAt: now(),
+        reviewer: 'rev',
+      }),
+    );
+    const [note] = await waitFor(async () => {
+      const n = await pushes('yan');
+      return n.length ? n : undefined;
+    });
+    assert.equal(note.title, "We couldn't verify your ID");
+    await waitFor(async () => {
+      let files: unknown[] | undefined;
+      await asServer(async (f) => {
+        const d = (await f.doc('verifications/yan').get()).data();
+        if (d && (d.files as unknown[]).length === 0) files = d.files as unknown[];
+      });
+      return files;
+    });
+    await assertSucceeds(db('yan').doc('verifications/yan').set(request('yan')));
+  });
+
+  it('requests nobody reviewed within 30 days expire and their ID photos are deleted', async () => {
+    const admin = await import('firebase-admin/app');
+    if (!admin.getApps().length)
+      admin.initializeApp({ projectId: 'demo-reyva', storageBucket: 'demo-reyva.appspot.com' });
+    const { expireOldRequests } = await import('../src/verify');
+    await seed('zed', 'zoe');
+    const photo = storageAs('zed').ref('verification/zed/front.jpg');
+    await photo.put(jpg, { contentType: 'image/jpeg' });
+    const day = 24 * 60 * 60 * 1000;
+    await asServer(async (f) => {
+      const at = (ms: number) => firebase.firestore.Timestamp.fromMillis(Date.now() - ms);
+      await f.doc('verifications/zed').set({ ...request('zed'), submittedAt: at(31 * day) });
+      await f.doc('verifications/zoe').set({ ...request('zoe'), submittedAt: at(2 * day) });
+    });
+    assert.equal(await expireOldRequests(), 1);
+    await asServer(async (f) => {
+      assert.equal((await f.doc('verifications/zed').get()).data()?.status, 'expired');
+      assert.equal((await f.doc('verifications/zoe').get()).data()?.status, 'pending');
+    });
+    const reviewer = storageAs('rev', { reviewer: true }).ref('verification/zed/front.jpg');
+    await assert.rejects(reviewer.getMetadata(), /object-not-found/);
+  });
+});

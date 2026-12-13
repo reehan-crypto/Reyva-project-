@@ -3,7 +3,7 @@ import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/
 import type { Backend } from './backend';
 import { DEMO_LIKES_YOU, DEMO_PEOPLE } from './demoData';
 import { buildDeck, canLike, matchId } from './matching';
-import type { ChatMessage, Match, SwipeAction, UserProfile } from './types';
+import type { ChatMessage, Match, SwipeAction, UserProfile, Verification } from './types';
 
 // In-memory stand-in for Firebase. It follows the same rules as the server: a like back makes a
 // match, blocked people disappear both ways. The preview starts fresh on every load.
@@ -16,6 +16,15 @@ const messages = new Map<string, ChatMessage[]>(); // match id → messages
 const matchListeners = new Map<string, Set<(m: Match[]) => void>>();
 const notificationPrefs = new Map<string, NotificationPrefs>();
 const messageListeners = new Map<string, Set<(m: ChatMessage[]) => void>>();
+const verifications = new Map<string, Verification>();
+const verificationListeners = new Map<string, Set<(v: Verification | null) => void>>();
+/** The preview's pretend review team approves a request after this long. */
+const DEMO_REVIEW_MS = 5000;
+
+function setVerification(uid: string, v: Verification) {
+  verifications.set(uid, v);
+  verificationListeners.get(uid)?.forEach((cb) => cb({ ...v }));
+}
 
 /** Sample people answer the first messages, so the preview's chat feels alive. */
 const DEMO_REPLIES = [
@@ -184,6 +193,28 @@ export const demoBackend: Backend = {
   },
   async report() {
     await wait();
+  },
+  onVerification(uid, cb) {
+    const set = verificationListeners.get(uid) ?? new Set();
+    set.add(cb);
+    verificationListeners.set(uid, set);
+    const v = verifications.get(uid);
+    cb(v ? { ...v } : null);
+    return () => set.delete(cb);
+  },
+  async submitVerification(uid, idType) {
+    const me = profiles.get(uid);
+    if (!me?.photos.length) throw new Error('Add a profile photo first.');
+    if (verifications.get(uid)?.status === 'pending') throw new Error('Already in review.');
+    await wait(600);
+    setVerification(uid, { status: 'pending', idType, submittedAt: Date.now() });
+    // In the preview, the review "team" approves after a few seconds; nothing is uploaded.
+    setTimeout(() => {
+      const p = profiles.get(uid);
+      if (verifications.get(uid)?.status !== 'pending' || !p) return;
+      profiles.set(uid, { ...p, verified: true });
+      setVerification(uid, { ...verifications.get(uid)!, status: 'approved' });
+    }, DEMO_REVIEW_MS);
   },
   async getNotificationPrefs(uid) {
     return notificationPrefs.get(uid) ?? DEFAULT_PREFS;

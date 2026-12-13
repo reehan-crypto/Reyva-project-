@@ -1,6 +1,8 @@
 rules_version = '2';
 
 // Profile photos: images only, up to 10 MB, written by the owner, seen by signed-in people.
+// ID photos for verification: written by the owner, seen only by Reyva reviewers, deleted by the
+// server once a reviewer decides.
 service firebase.storage {
   match /b/{bucket}/o {
     match /users/{uid}/photos/{file} {
@@ -9,6 +11,12 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*')
         && request.resource.size < 10 * 1024 * 1024;
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /verification/{uid}/{file} {
+      allow read: if request.auth != null && request.auth.token.get('reviewer', false) == true;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 10 * 1024 * 1024;
     }
   }
 }

@@ -53,6 +53,7 @@ export const DEMO_PEOPLE: UserProfile[] = [
     ...base,
     // The kit's own profile, word for word ("Delhi, 11km").
     uid: 'tanisha',
+    verified: true,
     name: 'Tanisha Agrawal',
     age: 24,
     gender: 'woman',
@@ -69,6 +70,7 @@ export const DEMO_PEOPLE: UserProfile[] = [
   {
     ...base,
     uid: 'aisha',
+    verified: true,
     name: 'Aisha Naseem',
     age: 23,
     gender: 'woman',
@@ -236,6 +238,7 @@ export const DEMO_PEOPLE: UserProfile[] = [
   {
     ...base,
     uid: 'ibrahim',
+    verified: true,
     name: 'Ibrahim Shareef',
     age: 30,
     gender: 'man',

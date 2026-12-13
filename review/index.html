@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Reyva Review</title>
+    <style>
+      :root {
+        --bg: #08060e;
+        --panel: #0f0b16;
+        --surface: #16111f;
+        --border: #30263d;
+        --text: #f7f4ff;
+        --muted: #b9b0c8;
+        --pink: #ff2b9d;
+        --violet: #8b2cff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      header b {
+        font-size: 17px;
+      }
+      header span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        border-radius: 10px;
+        padding: 9px 16px;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+      }
+      button.primary {
+        background: var(--violet);
+        border-color: var(--violet);
+      }
+      button.danger {
+        border-color: var(--pink);
+        color: var(--pink);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      select,
+      input {
+        font: inherit;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      .center {
+        max-width: 420px;
+        margin: 80px auto;
+        text-align: center;
+        color: var(--muted);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 260px 1fr;
+        min-height: calc(100vh - 56px);
+      }
+      .queue {
+        border-right: 1px solid var(--border);
+        padding: 12px;
+        overflow: auto;
+      }
+      .item {
+        padding: 10px 12px;
+        border-radius: 10px;
+        margin-bottom: 6px;
+        cursor: pointer;
+        border: 1px solid transparent;
+      }
+      .item:hover {
+        background: var(--surface);
+      }
+      .item.on {
+        background: #241a33;
+        border-color: var(--violet);
+      }
+      .item small {
+        display: block;
+        color: var(--muted);
+      }
+      .detail {
+        padding: 20px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+        margin: 12px 0 18px;
+      }
+      figure {
+        margin: 0;
+      }
+      figure img {
+        width: 100%;
+        max-height: 320px;
+        object-fit: contain;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+      figcaption {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 4px;
+      }
+      .facts {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 16px;
+      }
+      .facts b {
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .error {
+        color: var(--pink);
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header><b>Reyva Review</b><span id="who"></span></header>
+    <main id="app"><div class="center">Loading…</div></main>
+
+    <script type="module">
+      // ID verification review for the Reyva team. Hosted on Firebase Hosting (firebase deploy --only
+      // hosting). Only accounts marked as reviewers (functions/: npm run reviewer -- add <email>) can
+      // read requests and ID photos; the Firestore and Storage rules enforce that, not this page.
+      // Approving or rejecting triggers onVerificationDecided, which sets the tick, deletes the ID
+      // photos and notifies the person.
+      const V = '13.5.0';
+      const { initializeApp } = await import(
+        `https://www.gstatic.com/firebasejs/${V}/firebase-app.js`
+      );
+      const { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } =
+        await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+      const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+      const st = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-storage.js`);
+
+      const config = await (await fetch('/__/firebase/init.json')).json();
+      const app = initializeApp(config);
+      const auth = getAuth(app);
+      const db = fs.getFirestore(app);
+      const storage = st.getStorage(app);
+
+      const REASONS = [
+        ['blurry', 'Blurry or unreadable'],
+        ['expired', 'ID has expired'],
+        ['not-government-id', 'Not a government ID'],
+        ['details-mismatch', "Name or birthday doesn't match"],
+        ['face-mismatch', "Face doesn't match the photos"],
+        ['other', 'Something else'],
+      ];
+      const ID_TYPES = {
+        passport: 'Passport',
+        'national-id': 'National ID card',
+        'driving-licence': 'Driving licence',
+      };
+
+      const $app = document.getElementById('app');
+      const el = (tag, props = {}, ...kids) => {
+        const n = Object.assign(document.createElement(tag), props);
+        for (const k of kids) n.append(k);
+        return n;
+      };
+      const ago = (ts) => {
+        const h = Math.round((Date.now() - (ts?.toMillis?.() ?? Date.now())) / 3600000);
+        return h < 1 ? 'just now' : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+      };
+
+      let stopQueue = null;
+      let selected = null;
+
+      onAuthStateChanged(auth, async (user) => {
+        stopQueue?.();
+        document.getElementById('who').replaceChildren();
+        if (!user) {
+          $app.replaceChildren(
+            el(
+              'div',
+              { className: 'center' },
+              el('p', { textContent: 'Sign in with your Reyva team Google account.' }),
+              el('button', {
+                className: 'primary',
+                textContent: 'Sign in with Google',
+                onclick: () => signInWithPopup(auth, new GoogleAuthProvider()),
+              }),
+            ),
+          );
+          return;
+        }
+        document
+          .getElementById('who')
+          .append(
+            `${user.email} · `,
+            el('button', { textContent: 'Sign out', onclick: () => signOut(auth) }),
+          );
+        const { claims } = await user.getIdTokenResult(true);
+        if (claims.reviewer !== true) {
+          $app.replaceChildren(
+            el('div', {
+              className: 'center',
+              textContent:
+                "This account isn't a Reyva reviewer. Ask the team to add you, then sign out and in again.",
+            }),
+          );
+          return;
+        }
+        showQueue();
+      });
+
+      function showQueue() {
+        const queue = el('div', { className: 'queue' });
+        const detail = el(
+          'div',
+          { className: 'detail' },
+          el('p', { className: 'muted', textContent: 'Pick a request on the left.' }),
+        );
+        $app.replaceChildren(el('div', { className: 'layout' }, queue, detail));
+        const q = fs.query(
+          fs.collection(db, 'verifications'),
+          fs.where('status', '==', 'pending'),
+          fs.orderBy('submittedAt', 'asc'),
+          fs.limit(100),
+        );
+        stopQueue = fs.onSnapshot(q, async (snap) => {
+          queue.replaceChildren(
+            el('p', { className: 'muted', textContent: `${snap.size} waiting` }),
+          );
+          if (!snap.size)
+            detail.replaceChildren(
+              el('p', { className: 'muted', textContent: 'Nothing to review. 🎉' }),
+            );
+          for (const d of snap.docs) {
+            const v = d.data();
+            const user = (await fs.getDoc(fs.doc(db, 'users', d.id))).data();
+            const item = el(
+              'div',
+              { className: `item${selected === d.id ? ' on' : ''}` },
+              `${user?.name ?? 'Unknown'}, ${user?.age ?? '?'}`,
+              el('small', {
+                textContent: `${ID_TYPES[v.idType] ?? v.idType} · ${ago(v.submittedAt)}`,
+              }),
+            );
+            item.onclick = () => {
+              selected = d.id;
+              queue.querySelectorAll('.item').forEach((n) => n.classList.remove('on'));
+              item.classList.add('on');
+              showRequest(detail, d.id, v, user);
+            };
+            queue.append(item);
+          }
+        });
+      }
+
+      async function showRequest(detail, uid, v, user) {
+        detail.replaceChildren(el('p', { className: 'muted', textContent: 'Loading…' }));
+        const info = (
+          await fs.getDoc(fs.doc(db, 'users', uid, 'private', 'info')).catch(() => null)
+        )?.data();
+        const b = info?.birthday;
+        const birthday = b
+          ? new Date(b.year, b.month - 1, b.day).toLocaleDateString(undefined, {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
+          : 'not set';
+
+        const ids = await Promise.all(
+          (v.files ?? []).map((path) => st.getDownloadURL(st.ref(storage, path)).catch(() => null)),
+        );
+        const grid = el('div', { className: 'grid' });
+        ids.forEach((url, i) =>
+          grid.append(
+            el(
+              'figure',
+              {},
+              el('img', { src: url ?? '', alt: '' }),
+              el('figcaption', {
+                textContent: v.idType === 'passport' ? 'Photo page' : i ? 'ID back' : 'ID front',
+              }),
+            ),
+          ),
+        );
+        (user?.photos ?? [])
+          .filter((p) => typeof p === 'string')
+          .forEach((url, i) =>
+            grid.append(
+              el(
+                'figure',
+                {},
+                el('img', { src: url, alt: '' }),
+                el('figcaption', { textContent: `Profile photo ${i + 1}` }),
+              ),
+            ),
+          );
+
+        const facts = el(
+          'div',
+          { className: 'facts' },
+          'Profile: ',
+          el('b', { textContent: user?.name ?? '?' }),
+          ', born ',
+          el('b', { textContent: birthday }),
+          ` · ${ID_TYPES[v.idType] ?? v.idType}`,
+          el('div', {
+            className: 'muted',
+            textContent:
+              'Check that the first name and date of birth match the ID, the ID is a valid government ID and not expired, and the face matches the profile photos.',
+          }),
+        );
+
+        const reason = el(
+          'select',
+          {},
+          ...REASONS.map(([k, label]) => el('option', { value: k, textContent: label })),
+        );
+        const note = el('input', { placeholder: 'Note for the team (optional)', maxLength: 300 });
+        const error = el('div', { className: 'error' });
+        const decide = async (status) => {
+          buttons.forEach((x) => (x.disabled = true));
+          error.textContent = '';
+          try {
+            await fs.updateDoc(fs.doc(db, 'verifications', uid), {
+              status,
+              ...(status === 'rejected' ? { reason: reason.value } : {}),
+              ...(note.value.trim() ? { note: note.value.trim() } : {}),
+              reviewedAt: fs.serverTimestamp(),
+              reviewer: auth.currentUser.uid,
+            });
+            selected = null;
+            detail.replaceChildren(
+              el('p', {
+                className: 'muted',
+                textContent:
+                  status === 'approved'
+                    ? 'Approved. The ID photos are being deleted.'
+                    : 'Rejected. The ID photos are being deleted.',
+              }),
+            );
+          } catch (e) {
+            error.textContent = `Could not save: ${e.message}`;
+            buttons.forEach((x) => (x.disabled = false));
+          }
+        };
+        const buttons = [
+          el('button', {
+            className: 'primary',
+            textContent: 'Approve',
+            onclick: () => decide('approved'),
+          }),
+          el('button', {
+            className: 'danger',
+            textContent: 'Reject',
+            onclick: () => decide('rejected'),
+          }),
+        ];
+        detail.replaceChildren(
+          el('h2', { textContent: `${user?.name ?? 'Unknown'}, ${user?.age ?? '?'}` }),
+          grid,
+          facts,
+          el(
+            'div',
+            { className: 'row' },
+            buttons[0],
+            buttons[1],
+            el('span', { className: 'muted', textContent: 'Reason if rejecting:' }),
+            reason,
+            note,
+          ),
+          error,
+        );
+      }
+    </script>
+  </body>
+</html>

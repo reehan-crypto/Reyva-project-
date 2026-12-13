@@ -24,6 +24,7 @@ import {
 import { colors, fonts, gradients, useKitScale } from '@/theme';
 
 import type { DeckProfile } from '@/features/data';
+import { NameTick } from '@/features/verify/VerifiedTick';
 
 export type SwipeDirection = 'left' | 'right' | 'up';
 
@@ -209,17 +210,25 @@ export function SwipeCard({
         </View>
 
         <View pointerEvents="none" style={{ position: 'absolute', left: s(24), top: s(449) }}>
-          {[`${profile.age},`, profile.name, placeLine(profile)].map((line) => (
-            <KitText
-              key={line}
-              numberOfLines={1}
-              style={[
-                styles.line,
-                { fontSize: 20 * k, lineHeight: 24 * k, height: 30 * k, width: s(320) },
-              ]}
-            >
-              {line}
-            </KitText>
+          {[`${profile.age},`, profile.name, placeLine(profile)].map((line, i) => (
+            <NameTick key={line} verified={i === 1 && profile.verified} size={22 * k} gap={8 * k}>
+              <KitText
+                numberOfLines={1}
+                style={[
+                  styles.line,
+                  {
+                    fontSize: 20 * k,
+                    lineHeight: 24 * k,
+                    height: 30 * k,
+                    // Room for the tick after a long name.
+                    maxWidth: i === 1 && profile.verified ? s(290) : s(320),
+                    width: i === 1 && profile.verified ? undefined : s(320),
+                  },
+                ]}
+              >
+                {line}
+              </KitText>
+            </NameTick>
           ))}
         </View>
 

@@ -8,6 +8,7 @@ import { colors, fonts, gradients, useKitScale } from '@/theme';
 
 import { EmptyNote, photoSource, t, TabScreen } from './parts';
 import { useMatches } from './useMatches';
+import { NameTick } from '@/features/verify/VerifiedTick';
 
 /** Matches tab: everyone who liked you back. "New" until the first message. */
 export function MatchesScreen({ me }: { me: UserProfile }) {
@@ -69,18 +70,21 @@ export function MatchesScreen({ me }: { me: UserProfile }) {
                 </KitText>
               </View>
             ) : null}
-            <KitText
-              style={{
-                position: 'absolute',
-                left: s(14),
-                bottom: s(12),
-                fontFamily: fonts.medium,
-                fontSize: s(17),
-                color: colors.white,
-              }}
-            >
-              {other!.name}, {other!.age}
-            </KitText>
+            <View style={{ position: 'absolute', left: s(14), right: s(10), bottom: s(12) }}>
+              <NameTick verified={other!.verified} size={s(16)} gap={s(6)}>
+                <KitText
+                  numberOfLines={1}
+                  style={{
+                    flexShrink: 1,
+                    fontFamily: fonts.medium,
+                    fontSize: s(17),
+                    color: colors.white,
+                  }}
+                >
+                  {`${other!.name}, ${other!.age}`}
+                </KitText>
+              </NameTick>
+            </View>
           </Pressable>
         ))}
       </View>

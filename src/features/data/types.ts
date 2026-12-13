@@ -38,6 +38,21 @@ export type UserProfile = {
   nationalityPref: NationalityPreference;
   /** The basics are done (name, birthday, I am, Show me). Everything else can be added later. */
   setupComplete: boolean;
+  /** ID checked by the Reyva team (set by the server only; a new first name removes it). */
+  verified?: boolean;
+};
+
+export type IdType = 'passport' | 'national-id' | 'driving-licence';
+export type VerificationStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+export type RejectReason =
+  'blurry' | 'expired' | 'not-government-id' | 'details-mismatch' | 'face-mismatch' | 'other';
+
+/** `verifications/{uid}`: the person's ID verification request and its outcome. */
+export type Verification = {
+  status: VerificationStatus;
+  idType: IdType;
+  submittedAt: number;
+  reason?: RejectReason;
 };
 
 export type SwipeAction = 'like' | 'pass' | 'star';

@@ -9,6 +9,7 @@ import { GradientView, KitText, ScreenBackground, TabBar, type TabKey } from '@/
 import { auth, RecentLoginRequired, useAuth } from '@/features/auth';
 import { backend, type UserProfile, useProfile } from '@/features/data';
 import {
+  Hint,
   Label,
   LanguageEditor,
   MoreEditor,
@@ -25,6 +26,9 @@ import {
 import { colors, fonts, gradients, useKitScale } from '@/theme';
 
 import { CompleteProfileCard } from './CompleteProfileCard';
+import { NameTick, VerifyCard } from '@/features/verify';
+import { keepsTick } from '@/features/verify/rules';
+
 import { RangeSlider } from './RangeSlider';
 
 const chevronSvg =
@@ -149,17 +153,20 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
               }}
             />
           </GradientView>
-          <KitText
-            style={{
-              marginTop: s(12),
-              fontFamily: fonts.bold,
-              fontSize: s(22),
-              lineHeight: s(30),
-              color: colors.white,
-            }}
-          >
-            {`${me.name}, ${me.age}`}
-          </KitText>
+          <View style={{ marginTop: s(12) }}>
+            <NameTick verified={me.verified} size={s(22)} gap={s(8)}>
+              <KitText
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: s(22),
+                  lineHeight: s(30),
+                  color: colors.white,
+                }}
+              >
+                {`${me.name}, ${me.age}`}
+              </KitText>
+            </NameTick>
+          </View>
           {me.location?.place ? (
             <KitText style={{ fontFamily: fonts.regular, fontSize: s(14), color: colors.muted }}>
               {me.location.place}
@@ -175,6 +182,7 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
           </View>
         </View>
         <CompleteProfileCard me={me} />
+        <VerifyCard me={me} />
         <View
           style={{
             marginTop: s(28),
@@ -296,6 +304,7 @@ export function EditProfileScreen({ me }: { me: UserProfile }) {
       await save({
         ...rest,
         name: rest.name.trim(),
+        verified: keepsTick(me, rest.name),
         bio: rest.bio.trim(),
         bioTags: rest.interests.slice(0, 3),
         aboutMe: [
@@ -320,6 +329,7 @@ export function EditProfileScreen({ me }: { me: UserProfile }) {
       />
       <Label>First name</Label>
       <NameEditor value={draft.name} onChange={(name) => update({ name })} />
+      {me.verified ? <Hint>Changing your first name removes your ✓.</Hint> : null}
       <View style={{ height: 24 }} />
       <MoreEditor
         bio={draft.bio}

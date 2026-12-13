@@ -23,7 +23,7 @@ import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/
 import type { Backend } from './backend';
 import { connectEmulatorsIfSet } from './emulator';
 import { buildDeck, gendersFor, isVisible } from './matching';
-import type { ChatMessage, Match, UserProfile } from './types';
+import type { ChatMessage, Match, UserProfile, Verification } from './types';
 
 connectEmulatorsIfSet();
 
@@ -65,6 +65,8 @@ export const firebaseBackend: Backend = {
     await setDoc(doc(db(), 'users', profile.uid), {
       ...profile,
       visible: isVisible(profile),
+      // The server sets the tick; the rules only let it stay or be dropped (new first name).
+      verified: !!profile.verified,
       updatedAt: serverTimestamp(),
     });
     if (birthday) await setDoc(doc(db(), 'users', profile.uid, 'private', 'info'), { birthday });
@@ -220,6 +222,46 @@ export const firebaseBackend: Backend = {
       { tokens: arrayUnion(token) },
       { merge: true },
     );
+  },
+
+  onVerification(uid, cb) {
+    return onSnapshot(
+      doc(db(), 'verifications', uid),
+      (snap) => {
+        const data = snap.data();
+        cb(
+          data
+            ? ({
+                status: data.status,
+                idType: data.idType,
+                reason: data.reason ?? undefined,
+                submittedAt: millis(data.submittedAt as Timestamp),
+              } as Verification)
+            : null,
+        );
+      },
+      () => cb(null),
+    );
+  },
+
+  async submitVerification(uid, idType, localUris) {
+    // Private folder: only Reyva reviewers can read it, and the server deletes it after review.
+    const files: string[] = [];
+    for (const [i, uri] of localUris.entries()) {
+      const file = ref(
+        getStorage(),
+        `verification/${uid}/${Date.now()}-${i ? 'back' : 'front'}.jpg`,
+      );
+      await putFile(file, uri, { contentType: 'image/jpeg' });
+      files.push(file.fullPath);
+    }
+    await setDoc(doc(db(), 'verifications', uid), {
+      uid,
+      status: 'pending',
+      idType,
+      files,
+      submittedAt: serverTimestamp(),
+    });
   },
 
   async report(from, to, reason, details) {

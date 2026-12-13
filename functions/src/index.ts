@@ -5,11 +5,14 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import {
   onDocumentCreated,
   onDocumentDeleted,
+  onDocumentUpdated,
   onDocumentWritten,
 } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 
 import { matchNote, messageNote, notify } from './push';
+import { decided, expireOldRequests } from './verify';
 
 initializeApp();
 setGlobalOptions({ maxInstances: 10 });
@@ -122,7 +125,8 @@ export const onMatchDeleted = onDocumentDeleted('matches/{matchId}', async (even
 
 /**
  * Delete account (required by the App Store): when a sign-in account is deleted, remove the
- * profile, private details, photos, swipes, matches with their messages, and blocks.
+ * profile, private details, photos, swipes, matches with their messages, blocks, and any ID
+ * verification request with its ID photos.
  * Reports someone filed stay for the safety team.
  */
 export const onUserDeleted = authV1.user().onDelete(async (user) => {
@@ -144,4 +148,23 @@ export const onUserDeleted = authV1.user().onDelete(async (user) => {
     .bucket()
     .deleteFiles({ prefix: `users/${uid}/` })
     .catch(() => undefined);
+  await db.doc(`verifications/${uid}`).delete();
+  await getStorage()
+    .bucket()
+    .deleteFiles({ prefix: `verification/${uid}/` })
+    .catch(() => undefined);
+});
+
+/** A reviewer approved or rejected an ID: tick or not, ID photos deleted, person told. */
+export const onVerificationDecided = onDocumentUpdated('verifications/{uid}', async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (before?.status !== 'pending' || !after || after.status === 'pending') return;
+  if (after.status !== 'approved' && after.status !== 'rejected') return;
+  await decided(event.params.uid, after.status);
+});
+
+/** Once a day: ID photos nobody reviewed within 30 days are deleted. */
+export const expireVerifications = onSchedule('every 24 hours', async () => {
+  await expireOldRequests();
 });
