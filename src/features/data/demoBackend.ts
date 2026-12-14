@@ -1,15 +1,30 @@
-import { recordDemoSwipe } from '@/features/billing/demoBilling';
+import { demoPlan, recordDemoSwipe } from '@/features/billing/demoBilling';
+import { FEATURES } from '@/features/billing/plans';
 import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/types';
 
 import type { Backend } from './backend';
-import { DEMO_LIKES_YOU, DEMO_PEOPLE } from './demoData';
+import { DEMO_LIKES_YOU, DEMO_NOTES, DEMO_PEOPLE } from './demoData';
 import { buildDeck, canLike, matchId } from './matching';
-import type { ChatMessage, Match, SwipeAction, UserProfile, Verification } from './types';
+import { quickMeetPeople } from './quickMeet';
+import type {
+  BoostStatus,
+  ChatMessage,
+  Match,
+  SwipeAction,
+  SwipeExtras,
+  UserProfile,
+  Verification,
+} from './types';
 
 // In-memory stand-in for Firebase. It follows the same rules as the server: a like back makes a
 // match, blocked people disappear both ways. The preview starts fresh on every load.
 const profiles = new Map<string, UserProfile>(DEMO_PEOPLE.map((p) => [p.uid, p]));
 const swipes = new Map<string, SwipeAction>(); // `${from}_${to}`
+const swipeExtras = new Map<string, SwipeExtras>(); // `${from}_${to}`
+/** Boosts: uid → { start, until, week } (the preview's pretend server). */
+const boosts = new Map<string, { start: number; until: number; week: number; used: number }>();
+const BOOST_MS = 30 * 60 * 1000;
+const weekOf = (t: number) => Math.floor((t + 5 * 3600_000 + 3 * 86_400_000) / (7 * 86_400_000));
 const matches = new Map<string, Match>();
 const blocks = new Map<string, number>(); // `${from}_${to}` → when
 const hidden = new Set<string>(); // `${from}_${to}`: `to` hidden from `from` only
@@ -89,6 +104,31 @@ function demoAnswer(m: Match, me: string) {
   }, 1200);
 }
 
+/** Who this person can't see: swiped, matched, blocked either way, or hidden. */
+function excluded(uid: string) {
+  const exclude = new Set<string>();
+  for (const key of swipes.keys())
+    if (key.startsWith(`${uid}_`)) exclude.add(key.slice(uid.length + 1));
+  for (const m of matchesOf(uid)) m.users.forEach((u) => exclude.add(u));
+  for (const key of blocks.keys()) {
+    const [a, b] = key.split('_');
+    if (a === uid) exclude.add(b);
+    if (b === uid) exclude.add(a);
+  }
+  for (const key of hidden) if (key.startsWith(`${uid}_`)) exclude.add(key.split('_')[1]);
+  return exclude;
+}
+
+function boostOf(uid: string, now = Date.now()): BoostStatus {
+  const b = boosts.get(uid);
+  const perWeek = FEATURES[demoPlan()].boostsPerWeek;
+  const used = b && b.week === weekOf(now) ? b.used : 0;
+  const until = b?.until ?? 0;
+  // The preview's pretend audience: a few people a minute while the Boost runs.
+  const seen = b ? Math.floor(((Math.min(now, b.until) - b.start) / 60000) * 1.4) : 0;
+  return { until, left: Math.max(0, perWeek - used), seen };
+}
+
 function liked(from: string, to: string) {
   // Some sample people have already liked every demo user.
   if (DEMO_LIKES_YOU.has(from) && to.startsWith('demo')) return true;
@@ -112,28 +152,21 @@ export const demoBackend: Backend = {
   },
   async loadDeck(me) {
     await wait();
-    const exclude = new Set<string>();
-    for (const key of swipes.keys())
-      if (key.startsWith(`${me.uid}_`)) exclude.add(key.slice(me.uid.length + 1));
-    for (const m of matchesOf(me.uid)) m.users.forEach((u) => exclude.add(u));
-    for (const key of blocks.keys()) {
-      const [a, b] = key.split('_');
-      if (a === me.uid) exclude.add(b);
-      if (b === me.uid) exclude.add(a);
-    }
-    for (const key of hidden) if (key.startsWith(`${me.uid}_`)) exclude.add(key.split('_')[1]);
-    return buildDeck(me, [...profiles.values()], exclude);
+    return buildDeck(me, [...profiles.values()], excluded(me.uid));
   },
-  async swipe(from, to, action) {
+  async swipe(from, to, action, extras) {
     // Same as the Firestore rules: a like needs a photo.
     const me = profiles.get(from);
     if (action !== 'pass' && me && !canLike(me)) throw new Error('Add a photo to like people.');
     swipes.set(`${from}_${to}`, action);
+    const note = action !== 'pass' ? extras?.note?.trim() : undefined;
+    swipeExtras.set(`${from}_${to}`, { ...extras, note });
     // Today's count, like usage/{uid} on Firebase (Home checks the plan's daily limits).
-    recordDemoSwipe(action === 'star');
+    recordDemoSwipe(action === 'star', !!note);
     if (action !== 'pass' && liked(to, from)) {
       const id = matchId(from, to);
       if (!matches.has(id)) {
+        const plan = extras?.quickMeet ?? swipeExtras.get(`${to}_${from}`)?.quickMeet;
         matches.set(id, {
           id,
           users: [from, to].sort() as [string, string],
@@ -141,11 +174,67 @@ export const demoBackend: Backend = {
           lastMessage: null,
           unread: { [from]: 0, [to]: 0 },
           seen: {},
+          ...(plan ? { quickMeet: plan } : null),
         });
         notify(from);
         notify(to);
       }
     }
+  },
+  async likesYou(me) {
+    await wait();
+    const gone = excluded(me.uid);
+    const likers = DEMO_PEOPLE.filter(
+      (p) => DEMO_LIKES_YOU.has(p.uid) && me.uid.startsWith('demo') && !gone.has(p.uid),
+    );
+    const full = FEATURES[demoPlan()].likesYou;
+    return {
+      count: likers.length,
+      full,
+      people: likers.map((p) =>
+        full
+          ? { profile: p, note: DEMO_NOTES[p.uid] }
+          : { face: p.photos[0], note: DEMO_NOTES[p.uid] },
+      ),
+    };
+  },
+  async quickMeet(me) {
+    await wait();
+    const likers = new Set(me.uid.startsWith('demo') ? [...DEMO_LIKES_YOU] : []);
+    return quickMeetPeople(
+      me,
+      [...profiles.values()],
+      excluded(me.uid),
+      likers,
+      FEATURES[demoPlan()].likesYou,
+      Date.now(),
+    );
+  },
+  async setQuickMeet(me, quickMeet) {
+    await wait();
+    if (quickMeet && !me.photos.length) throw new Error('Add a photo to join Quick Meet.');
+    profiles.set(me.uid, { ...(profiles.get(me.uid) ?? me), quickMeet });
+  },
+  async startBoost(uid) {
+    await wait(400);
+    const now = Date.now();
+    const status = boostOf(uid, now);
+    if (status.until > now) return status;
+    if (status.left <= 0) throw new Error('No Boosts left this week.');
+    const b = boosts.get(uid);
+    const week = weekOf(now);
+    boosts.set(uid, {
+      start: now,
+      until: now + BOOST_MS,
+      week,
+      used: (b?.week === week ? b.used : 0) + 1,
+    });
+    const p = profiles.get(uid);
+    if (p) profiles.set(uid, { ...p, boostUntil: now + BOOST_MS });
+    return boostOf(uid, now);
+  },
+  async boostStatus(uid) {
+    return boostOf(uid);
   },
   onMatches(uid, cb) {
     const set = matchListeners.get(uid) ?? new Set();

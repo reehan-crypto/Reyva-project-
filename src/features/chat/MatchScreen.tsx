@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionButton, GradientText, KitText, ScreenBackground } from '@/components/kit';
 import { PrimaryButton, TextButton } from '@/features/auth/parts';
-import type { PhotoSource, UserProfile } from '@/features/data';
+import { PLAN_INFO, type PhotoSource, type UserProfile } from '@/features/data';
 import { fonts, gradients, useColors, useKitScale } from '@/theme';
 
 import { photoSource, useText } from './parts';
@@ -20,6 +20,7 @@ export function MatchScreen({ me, matchId }: { me: UserProfile; matchId: string 
   const router = useRouter();
   const items = useMatches(me);
   const item = items?.find((i) => i.match.id === matchId);
+  const plan = item?.match.quickMeet;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   const card = (
@@ -59,6 +60,19 @@ export function MatchScreen({ me, matchId }: { me: UserProfile; matchId: string 
           alignItems: 'center',
         }}
       >
+        {plan ? (
+          <KitText
+            style={{
+              fontFamily: fonts.semiBold,
+              fontSize: s(12),
+              letterSpacing: s(2),
+              color: PLAN_INFO[plan].color,
+              marginBottom: s(6),
+            }}
+          >
+            {PLAN_INFO[plan].name.toUpperCase()}
+          </KitText>
+        ) : null}
         <GradientText
           lines={["It's a Match!"]}
           fontFamily={fonts.bold}
@@ -69,7 +83,11 @@ export function MatchScreen({ me, matchId }: { me: UserProfile; matchId: string 
           align="center"
         />
         <KitText style={[t.sub, { marginTop: s(6), fontSize: s(16), textAlign: 'center' }]}>
-          {item?.other ? `You and ${item.other.name} liked each other.` : ' '}
+          {item?.other
+            ? plan
+              ? `You and ${item.other.name} both picked ${PLAN_INFO[plan].name}.`
+              : `You and ${item.other.name} liked each other.`
+            : ' '}
         </KitText>
         <View style={{ width: s(356), height: s(330), marginTop: s(36) }}>
           {card(me.photos[0], 'Your photo', '-8deg', 18, 20)}

@@ -45,19 +45,26 @@ export const likesYouTeaser = onCall(async (req) => {
   const faces: string[] = [];
   for (const f of waiting) {
     if (faces.length >= 4) break;
-    const path = photoPath((await db().doc(`users/${f}`).get()).get('photos')?.[0], f);
-    if (!path) continue;
-    try {
-      const [bytes] = await getStorage().bucket().file(path).download();
-      const tiny = await sharp(bytes)
-        .rotate()
-        .resize(8, 8, { fit: 'cover' })
-        .jpeg({ quality: 60 })
-        .toBuffer();
-      faces.push(`data:image/jpeg;base64,${tiny.toString('base64')}`);
-    } catch {
-      // Missing or unreadable photo: show the others.
-    }
+    const face = await tinyFace(f);
+    if (face) faces.push(face);
   }
   return { count: waiting.length, faces };
 });
+
+/** Someone's first photo shrunk to 8 px on the server, so nobody can be recognised from it. */
+export async function tinyFace(uid: string): Promise<string | null> {
+  const path = photoPath((await db().doc(`users/${uid}`).get()).get('photos')?.[0], uid);
+  if (!path) return null;
+  try {
+    const [bytes] = await getStorage().bucket().file(path).download();
+    const tiny = await sharp(bytes)
+      .rotate()
+      .resize(8, 8, { fit: 'cover' })
+      .jpeg({ quality: 60 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${tiny.toString('base64')}`;
+  } catch {
+    // Missing or unreadable photo.
+    return null;
+  }
+}

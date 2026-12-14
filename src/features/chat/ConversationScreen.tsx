@@ -14,7 +14,13 @@ import { SvgXml } from 'react-native-svg';
 import { KitText, ScreenBackground } from '@/components/kit';
 import { ctaArrowSvg } from '@/components/kit/icons';
 import { BackButton } from '@/features/auth/parts';
-import { backend, type ChatMessage, MAX_MESSAGE_LENGTH, type UserProfile } from '@/features/data';
+import {
+  backend,
+  type ChatMessage,
+  MAX_MESSAGE_LENGTH,
+  PLAN_INFO,
+  type UserProfile,
+} from '@/features/data';
 import { fonts, useColors, useKitScale } from '@/theme';
 
 import { Avatar, useText } from './parts';
@@ -25,6 +31,14 @@ import { NameTick } from '@/features/verify/VerifiedTick';
 
 const moreSvg =
   '<svg width="24" height="24" viewBox="0 0 24 24" fill="#F7F4FF" xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+
+/** Quick replies that help plan the meet (they fill the message field; nothing sends by itself). */
+const QUICK_REPLIES = {
+  quick: ['Free in an hour?', 'Where are you now?', 'Running late'],
+  casual: ['Walk by the beach?', 'Share a place', 'Running late'],
+  coffee: ['Coffee at 7?', 'Share a café', 'Running late'],
+  dinner: ['Dinner at 8?', 'Share a place', 'Running late'],
+} as const;
 
 /** One chat: live messages, "Seen", message field and send button. */
 export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: string }) {
@@ -75,6 +89,7 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
   };
 
   const other = item?.other;
+  const plan = item?.match.quickMeet;
   const seenAt = item ? item.match.seen[item.otherUid] : undefined;
   const lastMine = [...messages].reverse().find((m) => m.from === me.uid);
   const lastIsMine = messages.at(-1)?.from === me.uid;
@@ -114,9 +129,21 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
                   {other?.name ?? ''}
                 </KitText>
               </NameTick>
-              <KitText style={[t.sub, { fontSize: s(12) }]}>
-                {item ? `Matched on ${dayMonth(item.match.createdAt)}` : ''}
-              </KitText>
+              {plan ? (
+                <KitText
+                  style={{
+                    fontFamily: fonts.medium,
+                    fontSize: s(12),
+                    color: PLAN_INFO[plan].color,
+                  }}
+                >
+                  {`${PLAN_INFO[plan].name} · matched ${dayMonth(item!.match.createdAt)}`}
+                </KitText>
+              ) : (
+                <KitText style={[t.sub, { fontSize: s(12) }]}>
+                  {item ? `Matched on ${dayMonth(item.match.createdAt)}` : ''}
+                </KitText>
+              )}
             </View>
           </Pressable>
           <Pressable
@@ -137,6 +164,27 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
           contentContainerStyle={{ padding: s(20), gap: s(10), flexGrow: 1 }}
         >
+          {plan ? (
+            // Quick Meet chats: safety tips at the top (Reehan approved, 2026-12-14).
+            <View
+              style={{
+                borderRadius: s(18),
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                padding: s(14),
+                gap: s(4),
+              }}
+            >
+              <KitText style={{ fontFamily: fonts.semiBold, fontSize: s(14), color: colors.white }}>
+                Before you meet
+              </KitText>
+              <KitText style={[t.sub, { fontSize: s(13), lineHeight: s(19) }]}>
+                Meet somewhere public, tell a friend where you’re going, and use Hide and Report
+                from the menu if anything feels off.
+              </KitText>
+            </View>
+          ) : null}
           {messages.length === 0 && other ? (
             <KitText style={[t.sub, { fontSize: s(14), textAlign: 'center', marginTop: s(40) }]}>
               {`You matched with ${other.name}. Say hello!`}
@@ -185,6 +233,36 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
           ) : null}
         </ScrollView>
 
+        {plan && messages.length < 6 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: s(16), gap: s(8) }}
+            style={{ flexGrow: 0 }}
+          >
+            {QUICK_REPLIES[plan].map((r) => (
+              <Pressable
+                key={r}
+                accessibilityRole="button"
+                onPress={() => setDraft(r)}
+                style={({ pressed }) => ({
+                  height: s(34),
+                  paddingHorizontal: s(14),
+                  borderRadius: s(17),
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <KitText style={{ fontFamily: fonts.medium, fontSize: s(13), color: colors.white }}>
+                  {r}
+                </KitText>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
         {error ? (
           <KitText style={{ color: colors.pink, fontSize: s(13), paddingHorizontal: s(24) }}>
             {error}

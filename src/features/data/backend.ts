@@ -1,7 +1,12 @@
 import type { NotificationPrefs } from '@/features/notifications/types';
 
 import type {
+  BoostStatus,
   ChatMessage,
+  LikesYou,
+  QuickMeet,
+  QuickMeetPerson,
+  SwipeExtras,
   DeckProfile,
   IdType,
   Match,
@@ -30,8 +35,20 @@ export interface Backend {
   uploadPhoto(uid: string, localUri: string): Promise<string>;
   /** People for Home, in order (see matching.ts). */
   loadDeck(me: UserProfile): Promise<DeckProfile[]>;
-  /** Saves a like, pass or super like. A like back turns into a match on the server. */
-  swipe(from: string, to: string, action: SwipeAction): Promise<void>;
+  /**
+   * Saves a like, pass or super like. A like back turns into a match on the server. A like can
+   * carry a note (counted against the plan's notes a day) and the Quick Meet plan it came from.
+   */
+  swipe(from: string, to: string, action: SwipeAction, extras?: SwipeExtras): Promise<void>;
+  /** Likes you: people if the plan sees who likes you, otherwise count, blurred faces, notes. */
+  likesYou(me: UserProfile): Promise<LikesYou>;
+  /** Everyone in Quick Meet this person can see, people who like them first (server-ordered). */
+  quickMeet(me: UserProfile): Promise<QuickMeetPerson[]>;
+  /** Joins Quick Meet, changes the plan, or leaves (null). */
+  setQuickMeet(me: UserProfile, quickMeet: QuickMeet | null): Promise<void>;
+  /** Boost (Professional): starts 30 minutes at the front of decks nearby. */
+  startBoost(uid: string): Promise<BoostStatus>;
+  boostStatus(uid: string): Promise<BoostStatus>;
   /** Live list of the person's matches (people they hid left out), newest first. */
   onMatches(uid: string, cb: (matches: Match[]) => void): () => void;
   /** Live messages of one chat, oldest first. */

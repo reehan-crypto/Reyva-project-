@@ -1,7 +1,7 @@
 import { DEMO_LIKES_YOU, DEMO_PEOPLE } from '@/features/data/demoData';
 
 import type { BillingBackend } from './backend';
-import { DEFAULT_SETTINGS, formatPrice, nextUsage } from './plans';
+import { currentPlan, DEFAULT_SETTINGS, formatPrice, nextUsage } from './plans';
 import type { BillingSettings, PaidPlanId, Payment, Subscription, Usage } from './types';
 
 // Demo billing for the web preview: one subscription, its payments and today's swipes, in
@@ -22,9 +22,12 @@ const watch = <T>(read: () => T, cb: (v: T) => void) => {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ref = () => `RV-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
+/** The demo person's plan right now (the demo backend's Likes you, Boost and Quick Meet). */
+export const demoPlan = () => currentPlan(sub, Date.now());
+
 /** Demo Home: counts a swipe like the server rules do (the rules refuse past the limit). */
-export function recordDemoSwipe(star: boolean) {
-  usage = nextUsage(usage, star, Date.now());
+export function recordDemoSwipe(star: boolean, note = false) {
+  usage = nextUsage(usage, star, Date.now(), note);
   emit();
 }
 

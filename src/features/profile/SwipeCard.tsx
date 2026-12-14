@@ -40,6 +40,8 @@ type Props = {
   /** A swipe or button asked from outside (the tray buttons); `n` makes repeats distinct. */
   command?: { direction: SwipeDirection; n: number };
   onAction: (action: ProfileAction) => void;
+  /** Hold on a tray button (the heart: Like with a note). */
+  onLongAction?: (action: ProfileAction) => void;
   onSwiped: (direction: SwipeDirection) => void;
   /** 0..1, how far the top card has been dragged towards a swipe; grows the card behind. */
   progress: SharedValue<number>;
@@ -60,6 +62,7 @@ export function SwipeCard({
   onPhotoChange,
   command,
   onAction,
+  onLongAction,
   onSwiped,
   progress,
 }: Props) {
@@ -305,7 +308,7 @@ export function SwipeCard({
         </View>
 
         <View style={{ position: 'absolute', left: s(9), top: s(553) }}>
-          <ActionTray onAction={onAction} />
+          <ActionTray onAction={onAction} onLongAction={onLongAction} />
         </View>
       </Animated.View>
     </GestureDetector>

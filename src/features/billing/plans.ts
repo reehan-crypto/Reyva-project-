@@ -22,10 +22,10 @@ export const DEFAULT_PRICES: Prices = {
 export const DEFAULT_SETTINGS: BillingSettings = {
   prices: DEFAULT_PRICES,
   limits: {
-    free: { swipesPerDay: 30, superLikesPerDay: 1 },
-    standard: { swipesPerDay: null, superLikesPerDay: 3 },
-    advanced: { swipesPerDay: null, superLikesPerDay: 5 },
-    professional: { swipesPerDay: null, superLikesPerDay: 10 },
+    free: { swipesPerDay: 30, superLikesPerDay: 1, notesPerDay: 0 },
+    standard: { swipesPerDay: null, superLikesPerDay: 3, notesPerDay: 1 },
+    advanced: { swipesPerDay: null, superLikesPerDay: 5, notesPerDay: 3 },
+    professional: { swipesPerDay: null, superLikesPerDay: 10, notesPerDay: 5 },
   },
   products: {
     standard: 'reyva.standard.monthly',
@@ -41,15 +41,18 @@ const BASE: Record<PlanId, Omit<Plan, 'perks' | 'limits'>> = {
   advanced: { id: 'advanced', name: 'Advanced', tagline: 'See who likes you' },
   professional: { id: 'professional', name: 'Professional', tagline: 'Be seen first' },
 };
-const FEATURES: Record<PlanId, Pick<Limits, 'rewind' | 'likesYou' | 'priority'>> = {
-  free: { rewind: false, likesYou: false, priority: false },
-  standard: { rewind: true, likesYou: false, priority: false },
-  advanced: { rewind: true, likesYou: true, priority: false },
-  professional: { rewind: true, likesYou: true, priority: true },
+type Features = Pick<Limits, 'rewind' | 'likesYou' | 'priority' | 'boostsPerWeek' | 'extraPicks'>;
+export const FEATURES: Record<PlanId, Features> = {
+  free: { rewind: false, likesYou: false, priority: false, boostsPerWeek: 0, extraPicks: 0 },
+  standard: { rewind: true, likesYou: false, priority: false, boostsPerWeek: 0, extraPicks: 0 },
+  advanced: { rewind: true, likesYou: true, priority: false, boostsPerWeek: 0, extraPicks: 0 },
+  professional: { rewind: true, likesYou: true, priority: true, boostsPerWeek: 1, extraPicks: 2 },
 };
 export const PLAN_IDS: PlanId[] = ['free', 'standard', 'advanced', 'professional'];
 
 const superLikes = (n: number) => (n === 1 ? '1 Super Like a day' : `${n} Super Likes a day`);
+const notes = (n: number) =>
+  n === 1 ? '1 like with a note a day' : `${n} likes with a note a day`;
 
 /** A plan with its perks, from the daily numbers the team set. */
 export function planWith(id: PlanId, limits: Record<PlanId, DailyLimits>): Plan {
@@ -57,12 +60,24 @@ export function planWith(id: PlanId, limits: Record<PlanId, DailyLimits>): Plan 
   const swipes = l.swipesPerDay === null ? 'Unlimited swipes' : `${l.swipesPerDay} swipes a day`;
   const perks: Record<PlanId, string[]> = {
     free: [swipes, superLikes(l.superLikesPerDay), 'Matching and chat, always free'],
-    standard: [swipes, superLikes(l.superLikesPerDay), 'Rewind your last swipe'],
-    advanced: ['Everything in Standard', 'See who likes you', superLikes(l.superLikesPerDay)],
+    standard: [
+      swipes,
+      superLikes(l.superLikesPerDay),
+      notes(l.notesPerDay),
+      'Rewind your last swipe',
+    ],
+    advanced: [
+      'Everything in Standard',
+      'See who likes you',
+      superLikes(l.superLikesPerDay),
+      notes(l.notesPerDay),
+    ],
     professional: [
       'Everything in Advanced',
       'Priority profile: shown earlier on Home',
+      '1 Boost a week and 2 extra Daily Picks',
       superLikes(l.superLikesPerDay),
+      notes(l.notesPerDay),
     ],
   };
   return { ...BASE[id], perks: perks[id], limits: { ...l, ...FEATURES[id] } };
@@ -102,23 +117,25 @@ export function allowance(
   usage: Usage | null,
   limits: DailyLimits,
   now: number,
-): { swipesLeft: number | null; starsLeft: number } {
-  const today = usage && usage.day === maldivesDay(now) ? usage : { swipes: 0, stars: 0 };
+): { swipesLeft: number | null; starsLeft: number; notesLeft: number } {
+  const today = usage && usage.day === maldivesDay(now) ? usage : { swipes: 0, stars: 0, notes: 0 };
   return {
     swipesLeft:
       limits.swipesPerDay === null ? null : Math.max(0, limits.swipesPerDay - today.swipes),
     starsLeft: Math.max(0, limits.superLikesPerDay - today.stars),
+    notesLeft: Math.max(0, limits.notesPerDay - (today.notes ?? 0)),
   };
 }
 
 /** Today's usage after one more swipe (what the app writes with the swipe). */
-export function nextUsage(usage: Usage | null, star: boolean, now: number): Usage {
+export function nextUsage(usage: Usage | null, star: boolean, now: number, note = false): Usage {
   const day = maldivesDay(now);
   const same = usage?.day === day;
   return {
     day,
     swipes: (same ? usage!.swipes : 0) + 1,
     stars: (same ? usage!.stars : 0) + (star ? 1 : 0),
+    notes: (same ? (usage!.notes ?? 0) : 0) + (note ? 1 : 0),
   };
 }
 
