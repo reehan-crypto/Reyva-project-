@@ -8,6 +8,7 @@ import { allowance, currentPlan, DEFAULT_SETTINGS, planWith, plansWith } from '.
 import type {
   BillingSettings,
   GatewayInfo,
+  LikesTeaser,
   PaidPlanId,
   Payment,
   Subscription,
@@ -103,6 +104,23 @@ export function useStorePrices(settings: BillingSettings) {
     };
   }, [settings]);
   return prices;
+}
+
+/** Who likes you (blurred) for the top of the upgrade sheet; loads when `open` turns true. */
+export function useLikesTeaser(uid: string, open: boolean) {
+  const [teaser, setTeaser] = useState<LikesTeaser | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    billing
+      .likesTeaser(uid)
+      .then((t) => live && setTeaser(t))
+      .catch(() => live && setTeaser({ count: 0, faces: [] }));
+    return () => {
+      live = false;
+    };
+  }, [uid, open]);
+  return teaser;
 }
 
 /** "Free", "Advanced"… for the My profile row. */

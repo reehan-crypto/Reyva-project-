@@ -41,6 +41,13 @@ export type Subscription = {
   accessUntil: number;
 };
 
+/** Top of the upgrade sheet: people who like you that you haven't answered, faces blurred. */
+export type LikesTeaser = {
+  count: number;
+  /** Up to 4 photos, tiny (8 px from the server) and shown blurred. */
+  faces: (string | number)[];
+};
+
 export type Payment = {
   id: string;
   at: number;

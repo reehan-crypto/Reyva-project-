@@ -16,7 +16,7 @@ import {
 import { useRouter } from 'expo-router';
 
 import { BackButton, TextButton } from '@/features/auth/parts';
-import { LimitSheet, useAllowance, useStorePrices } from '@/features/billing';
+import { LimitSheet, UpgradeSheet, useAllowance, useStorePrices } from '@/features/billing';
 import { formatPrice, planWith, untilMidnight } from '@/features/billing/plans';
 import type { PaidPlanId } from '@/features/billing';
 import { SafetySheet } from '@/features/chat/SafetySheet';
@@ -52,7 +52,21 @@ type Props = {
  * to like, left (or the cross) to pass, the star to super like. People come from the backend in
  * the order of the matching rules; each swipe is saved.
  */
-export function ProfileScreen({ me, onTab }: Props) {
+/**
+ * Home. The upgrade sheet sits outside the deck so it stays open (and shows "You're on …")
+ * while Home switches from "That's today's swipes" back to the cards after a purchase.
+ */
+export function ProfileScreen(props: Props) {
+  const [upgrade, setUpgrade] = useState(false);
+  return (
+    <>
+      <Home {...props} setUpgrade={setUpgrade} />
+      <UpgradeSheet me={props.me} visible={upgrade} onClose={() => setUpgrade(false)} />
+    </>
+  );
+}
+
+function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) => void }) {
   const styles = useStyles();
   const s = useKitScale();
   const insets = useSafeAreaInsets();
@@ -188,7 +202,7 @@ export function ProfileScreen({ me, onTab }: Props) {
           >
             {`More people in ${untilMidnight(now)}. Your matches and chats stay free.`}
           </KitText>
-          <TextButton label="See plans" onPress={() => router.push('/my-profile/billing/plans')} />
+          <TextButton label="See plans" onPress={() => setUpgrade(true)} />
         </View>
         <View style={styles.tabBar}>
           <TabBar active="home" onPress={onTab} />
@@ -205,7 +219,8 @@ export function ProfileScreen({ me, onTab }: Props) {
           now={now}
           onUpgrade={() => {
             setLimitSheet(null);
-            router.push('/my-profile/billing/plans');
+            // Let the first sheet slide away (iOS shows one modal at a time).
+            setTimeout(() => setUpgrade(true), 350);
           }}
           onClose={() => {
             const kind = limitSheet;
@@ -310,7 +325,7 @@ export function ProfileScreen({ me, onTab }: Props) {
         now={now}
         onUpgrade={() => {
           setLimitSheet(null);
-          router.push('/my-profile/billing/plans');
+          setTimeout(() => setUpgrade(true), 350);
         }}
         onClose={() => {
           const kind = limitSheet;

@@ -28,6 +28,7 @@ export {
   submitSlip,
   verifyStorePurchase,
 } from './billing';
+export { likesYouTeaser } from './billing/teaser';
 import { matchNote, messageNote, notify } from './push';
 import { decided, expireOldRequests } from './verify';
 

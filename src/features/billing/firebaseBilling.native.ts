@@ -138,6 +138,11 @@ export const firebaseBilling: BillingBackend = {
     }
     return out;
   },
+  async likesTeaser() {
+    const r = await call('likesYouTeaser')({});
+    const d = r.data as { count?: number; faces?: string[] };
+    return { count: d.count ?? 0, faces: d.faces ?? [] };
+  },
   async buy(uid, plan, settings, current) {
     if (!settings.storesLive) throw new Error('Subscriptions are not available yet.');
     await connect();

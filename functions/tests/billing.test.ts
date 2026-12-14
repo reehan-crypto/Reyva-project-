@@ -22,6 +22,8 @@ import {
   maldivesDay,
   PERIOD,
 } from '../src/billing/plans';
+import sharp from 'sharp';
+
 import { accountTokenFor } from '../src/billing/stores';
 
 const root = resolve(__dirname, '../..');
@@ -546,5 +548,39 @@ describe('bank transfer with a payment slip (website)', () => {
     await assertFails(db('ann').doc('config/billingPrivate').get());
     await assertFails(db('ann').doc('config/billingPrivate').set({ notifyEmails: ['me@x.com'] }));
     await assertSucceeds(db('ada', { admin: true }).doc('config/billingPrivate').set({ notifyEmails: ['team@reyva.test'] }));
+  });
+});
+
+describe('who likes you, blurred (top of the upgrade sheet)', () => {
+  it('counts likes you have not answered and sends only 8 px faces', async () => {
+    const me = await account();
+    const [a, b, c] = [await account(), await account(), await account()];
+    const png = await sharp({
+      create: { width: 200, height: 200, channels: 3, background: '#d52cdc' },
+    })
+      .png()
+      .toBuffer();
+    const photo = `users/${a.uid}/photos/1.jpg`;
+    await env
+      .authenticatedContext(a.uid)
+      .storage('gs://demo-reyva.appspot.com')
+      .ref(photo)
+      .put(new Uint8Array(png), { contentType: 'image/png' });
+    const url = `http://127.0.0.1:9199/v0/b/demo-reyva.appspot.com/o/${encodeURIComponent(photo)}?alt=media`;
+    assert.deepEqual(await call('likesYouTeaser', me.token, {}), { count: 0, faces: [] });
+    await asServer(async (f) => {
+      await f.doc(`users/${a.uid}`).set({ photos: [url] });
+      // b points at someone else's file: ignored, never fetched.
+      await f.doc(`users/${b.uid}`).set({ photos: [url] });
+      for (const [who, action] of [[a, 'like'], [b, 'star'], [c, 'like']] as const)
+        await f.doc(`swipes/${who.uid}_${me.uid}`).set({ from: who.uid, to: me.uid, action });
+      // Already answered c: not counted.
+      await f.doc(`swipes/${me.uid}_${c.uid}`).set({ from: me.uid, to: c.uid, action: 'pass' });
+    });
+    const r = (await call('likesYouTeaser', me.token, {})) as { count: number; faces: string[] };
+    assert.equal(r.count, 2);
+    assert.equal(r.faces.length, 1);
+    const meta = await sharp(Buffer.from(r.faces[0].split(',')[1], 'base64')).metadata();
+    assert.equal(meta.width, 8);
   });
 });

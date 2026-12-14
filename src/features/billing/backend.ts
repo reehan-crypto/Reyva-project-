@@ -1,4 +1,11 @@
-import type { BillingSettings, PaidPlanId, Payment, Subscription, Usage } from './types';
+import type {
+  BillingSettings,
+  LikesTeaser,
+  PaidPlanId,
+  Payment,
+  Subscription,
+  Usage,
+} from './types';
 
 /**
  * Billing data. Firebase on phones built with the Firebase config (plans come from the App
@@ -27,6 +34,8 @@ export interface BillingBackend {
   resume(): Promise<void>;
   /** Store plans are changed and cancelled in the store's own subscription settings. */
   manageInStore(source: 'app_store' | 'google_play', productId?: string): Promise<void>;
+  /** How many people like you (unanswered) and a few blurred faces, for the upgrade sheet. */
+  likesTeaser(uid: string): Promise<LikesTeaser>;
 }
 
 export class BillingCancelled extends Error {}

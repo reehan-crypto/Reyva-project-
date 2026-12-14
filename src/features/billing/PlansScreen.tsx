@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { GradientView, KitText } from '@/components/kit';
@@ -11,6 +11,7 @@ import type { UserProfile } from '@/features/data';
 import { Card, Perk, Pill } from './parts';
 import { formatPrice, isUpgrade, longDate } from './plans';
 import { usePlans, useStorePrices } from './store';
+import { UpgradeSheet } from './UpgradeSheet';
 import { STORE_SOURCES, type PaidPlanId, type Plan } from './types';
 
 /**
@@ -19,7 +20,7 @@ import { STORE_SOURCES, type PaidPlanId, type Plan } from './types';
  */
 export function PlansScreen({ me }: { me: UserProfile }) {
   const s = useKitScale();
-  const router = useRouter();
+  const [open, setOpen] = useState<PaidPlanId | null>(null);
   const { settings, sub, mine, plans } = usePlans(me.uid);
   const storePrices = useStorePrices(settings);
   // Bought outside the app: change plans once that month is over (no second subscription).
@@ -50,9 +51,7 @@ export function PlansScreen({ me }: { me: UserProfile }) {
                   ? `Upgrade to ${p.name}`
                   : `Switch to ${p.name}`
             }
-            onPress={() =>
-              router.push({ pathname: '/my-profile/billing/checkout', params: { plan: p.id } })
-            }
+            onPress={() => setOpen(p.id as PaidPlanId)}
           />
         ))}
       </View>
@@ -60,6 +59,13 @@ export function PlansScreen({ me }: { me: UserProfile }) {
         Monthly, renews until you cancel. Cancel anytime; your plan stays until the end of the month
         you paid for.
       </Hint>
+      <UpgradeSheet
+        key={open ?? 'closed'}
+        me={me}
+        visible={open !== null}
+        initialPlan={open ?? undefined}
+        onClose={() => setOpen(null)}
+      />
     </SettingsFrame>
   );
 }

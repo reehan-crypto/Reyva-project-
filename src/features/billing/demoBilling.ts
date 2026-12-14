@@ -1,3 +1,5 @@
+import { DEMO_LIKES_YOU, DEMO_PEOPLE } from '@/features/data/demoData';
+
 import type { BillingBackend } from './backend';
 import { DEFAULT_SETTINGS, formatPrice, nextUsage } from './plans';
 import type { BillingSettings, PaidPlanId, Payment, Subscription, Usage } from './types';
@@ -31,6 +33,10 @@ export const demoBilling: BillingBackend = {
   onPayments: (_uid, cb) => watch(() => payments, cb),
   onSettings: (cb) => watch(() => settings, cb),
   onUsage: (_uid, cb) => watch(() => usage, cb),
+  async likesTeaser() {
+    const likers = DEMO_PEOPLE.filter((p) => DEMO_LIKES_YOU.has(p.uid));
+    return { count: likers.length, faces: likers.slice(0, 4).map((p) => p.photos[0]) };
+  },
   async storePrices(s) {
     // Apple's Maldives storefront charges in USD.
     return {
