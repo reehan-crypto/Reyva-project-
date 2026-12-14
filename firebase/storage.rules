@@ -4,6 +4,7 @@ rules_version = '2';
 // ID photos for verification: written by the owner, seen only by Reyva reviewers, deleted by the
 // server once a reviewer decides.
 // Discover covers: uploaded by admins only, processed by the server.
+// Bank transfer slips: uploaded by the member, read by them and Reyva admins.
 service firebase.storage {
   match /b/{bucket}/o {
     match /users/{uid}/photos/{file} {
@@ -22,6 +23,14 @@ service firebase.storage {
     }
     match /activities/{id}/images/{file} {
       allow read: if request.auth != null;
+    }
+    // Bank transfer slips (website checkout): the member uploads, Reyva admins check them.
+    match /slips/{uid}/{orderId}/{file} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || request.auth.token.get('admin', false) == true);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.contentType.matches('image/(jpeg|png|webp|heic)|application/pdf')
+        && request.resource.size < 10 * 1024 * 1024;
     }
     match /verification/{uid}/{file} {
       allow read: if request.auth != null && request.auth.token.get('reviewer', false) == true;

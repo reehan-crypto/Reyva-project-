@@ -26,6 +26,7 @@ export const SOURCE_NAMES: Record<PaymentSource, string> = {
   google_play: 'Google Play',
   bml: 'Bank of Maldives',
   mib: 'Maldives Islamic Bank',
+  transfer: 'Bank transfer',
   test: 'Test payment',
 };
 
@@ -292,6 +293,11 @@ function HistoryRow({
         <KitText style={{ fontFamily: fonts.regular, fontSize: s(12), color: colors.muted }}>
           {`${SOURCE_NAMES[p.source]} · ${p.reference}`}
         </KitText>
+        {p.status === 'failed' && p.note ? (
+          <KitText style={{ fontFamily: fonts.regular, fontSize: s(12), color: colors.muted }}>
+            {`Not accepted: ${p.note}`}
+          </KitText>
+        ) : null}
       </View>
       <View style={{ alignItems: 'flex-end', gap: s(4) }}>
         <KitText style={{ fontFamily: fonts.semiBold, fontSize: s(14), color: colors.white }}>
@@ -300,7 +306,18 @@ function HistoryRow({
         {p.status === 'paid' ? (
           <Pill label="Paid" />
         ) : (
-          <Pill tone="warn" label={p.status === 'failed' ? 'Failed' : 'Refunded'} />
+          <Pill
+            tone="warn"
+            label={
+              p.status === 'pending'
+                ? 'Checking'
+                : p.status === 'failed'
+                  ? p.source === 'transfer'
+                    ? 'Not accepted'
+                    : 'Failed'
+                  : 'Refunded'
+            }
+          />
         )}
       </View>
     </View>

@@ -70,6 +70,15 @@ in git: put them in `functions/.env` (deployed with the functions).
   the callback address `https://<region>-<project-id>.cloudfunctions.net/paymentCallback`.
   The BML module follows BML Connect v2; check it against BML's current merchant docs first.
 - **MIB (website checkout):** waiting for MIB's merchant API documents; the module is a stub.
+- **Bank transfer with payment slip (website):** in the admin page → Billing, fill in the bank,
+  account name, the MVR and/or USD account number and the emails that get each slip, then tick
+  "Offer bank transfer". Members see the account and a reference (`RV-…`), upload the slip and
+  tap Submit; the slip waits in the admin page → **Payments** for Approve (plan starts at once)
+  or Reject (with a reason the member sees). The emails are sent by the Firebase **Trigger
+  Email** extension (`firestore-send-email`): install it with collection `mail` and your SMTP
+  details (for example a Google Workspace or Zoho mailbox). The email links the slip for 7
+  days; give the functions' service account the "Service Account Token Creator" role so it can
+  sign that link. Slips stay in Storage under `slips/` for the payment record.
 - **Website:** members pay at `/checkout/` on Firebase Hosting (or your own domain: set it as
   "Website address" in the admin page). The app never links to it (App Store and Google Play
   rules outside the US).

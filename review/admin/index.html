@@ -395,6 +395,7 @@
           ['published', 'Published'],
           ['ended', 'Ended'],
           ['suggestions', 'Suggestions'],
+          ['payments', 'Payments'],
           ['billing', 'Billing'],
         ];
         put(
@@ -418,6 +419,7 @@
         stopAll();
         if (view === 'suggestions') showSuggestions();
         else if (view === 'billing') showBilling();
+        else if (view === 'payments') showPayments();
         else showActivities();
       }
 
@@ -966,6 +968,7 @@
           professional: 'reyva.professional.monthly',
         },
         siteUrl: '',
+        bankTransfer: { enabled: false, bank: '', accountName: '', accountMVR: '', accountUSD: '' },
       };
 
       async function showBilling() {
@@ -1028,6 +1031,28 @@
         const products = Object.fromEntries(
           PLANS.slice(1).map(([id]) => [id, el('input', { value: c.products[id] })]),
         );
+        const bt = {
+          enabled: check(c.bankTransfer.enabled),
+          bank: el('input', { value: c.bankTransfer.bank, placeholder: 'Bank of Maldives' }),
+          accountName: el('input', {
+            value: c.bankTransfer.accountName,
+            placeholder: 'Reyva Pvt Ltd',
+          }),
+          accountMVR: el('input', {
+            value: c.bankTransfer.accountMVR,
+            placeholder: '7730000000000',
+          }),
+          accountUSD: el('input', {
+            value: c.bankTransfer.accountUSD,
+            placeholder: '7730000000001',
+          }),
+        };
+        const privateRef = fs.doc(db, 'config', 'billingPrivate');
+        const storedEmails = (await fs.getDoc(privateRef)).data()?.notifyEmails ?? [];
+        const emails = el('input', {
+          value: storedEmails.join(', '),
+          placeholder: 'payments@reyva.mv, owner@reyva.mv',
+        });
         const site = el('input', {
           value: c.siteUrl,
           placeholder: 'https://reyva.mv (empty: this Firebase Hosting site)',
@@ -1050,6 +1075,13 @@
               Object.entries(products).map(([k, i]) => [k, i.value.trim()]),
             ),
             siteUrl: site.value.trim(),
+            bankTransfer: {
+              enabled: bt.enabled.checked,
+              bank: bt.bank.value.trim(),
+              accountName: bt.accountName.value.trim(),
+              accountMVR: bt.accountMVR.value.trim(),
+              accountUSD: bt.accountUSD.value.trim(),
+            },
             updatedAt: fs.serverTimestamp(),
             updatedBy: auth.currentUser.uid,
           };
@@ -1077,8 +1109,31 @@
               superLikesPerDay: stars,
             };
           }
+          const notifyEmails = emails.value
+            .split(/[\s,;]+/)
+            .map((e) => e.trim())
+            .filter(Boolean);
+          if (
+            notifyEmails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) ||
+            notifyEmails.length > 10
+          ) {
+            msg.className = 'error';
+            msg.textContent = 'Check the slip email addresses (up to 10, separated by commas).';
+            return;
+          }
+          const b = out.bankTransfer;
+          if (
+            b.enabled &&
+            (!b.bank || !b.accountName || !(b.accountMVR || b.accountUSD) || !notifyEmails.length)
+          ) {
+            msg.className = 'error';
+            msg.textContent =
+              'To turn on bank transfer, fill in the bank, account name, at least one account number and an email for the slips.';
+            return;
+          }
           save.disabled = true;
           try {
+            await fs.setDoc(privateRef, { notifyEmails });
             await fs.setDoc(ref, out);
             msg.className = 'ok';
             msg.textContent = 'Saved. The app and the website use the new settings now.';
@@ -1134,7 +1189,222 @@
             ),
             field('Website address (for the bank’s return link)', site),
           ),
+          el(
+            'div',
+            { className: 'card' },
+            el('h3', { textContent: 'Bank transfer with payment slip (website)' }),
+            el('p', {
+              className: 'muted',
+              textContent:
+                'Members pay into this account from any bank app with the reference shown on the website, then upload the slip. Each slip is emailed to the addresses below and waits in Payments for Approve or Reject. Only the account for a currency that is filled in is offered.',
+            }),
+            el('label', {}, bt.enabled, ' Offer bank transfer on the website'),
+            el(
+              'div',
+              { className: 'three' },
+              field('Bank', bt.bank),
+              field('Account name', bt.accountName),
+              el('div'),
+              field('Account number (MVR)', bt.accountMVR),
+              field('Account number (USD)', bt.accountUSD),
+            ),
+            field('Email slips to (private, admins only)', emails),
+          ),
           el('div', { className: 'row' }, save),
+          msg,
+        );
+      }
+
+      // ---- Payments: bank transfer slips waiting for Approve / Reject -----------------------------
+      const PLAN_NAMES = Object.fromEntries(PLANS);
+      const money = (n, c) =>
+        c === 'USD'
+          ? `$${Number(n).toFixed(2)}`
+          : `MVR ${Number.isInteger(n) ? n : Number(n).toFixed(2)}`;
+      const slipRef = (id) => `RV-${id.slice(0, 8).toUpperCase()}`;
+      const tms = (t) => (t?.toMillis ? t.toMillis() : 0);
+      const people = new Map();
+      async function personName(uid) {
+        if (!people.has(uid))
+          people.set(
+            uid,
+            fs
+              .getDoc(fs.doc(db, 'users', uid))
+              .then((d) => d.data()?.name ?? 'A member')
+              .catch(() => 'A member'),
+          );
+        return people.get(uid);
+      }
+
+      function showPayments() {
+        const waiting = el('div');
+        const done = el('div');
+        const box = el(
+          'div',
+          { className: 'detail' },
+          el('h2', { textContent: 'Payments' }),
+          el('p', {
+            className: 'muted',
+            textContent:
+              'Bank transfer slips from the website, oldest first. Check the money arrived in the Reyva account with the same reference and amount, then Approve (the plan starts right away) or Reject with a reason the member will see.',
+          }),
+          waiting,
+          el('h3', { textContent: 'Reviewed in the last 7 days' }),
+          done,
+        );
+        put($app, box);
+        const callable = (name) => (data) =>
+          fn
+            .httpsCallable(
+              functions,
+              name,
+            )(data)
+            .then((r) => r.data);
+        const review = callable('reviewSlip');
+        stops.push(
+          fs.onSnapshot(
+            fs.query(fs.collection(db, 'orders'), fs.where('status', '==', 'review')),
+            (snap) => {
+              const docs = [...snap.docs].sort(
+                (a, b) => tms(a.data().submittedAt) - tms(b.data().submittedAt),
+              );
+              put(
+                waiting,
+                ...(docs.length
+                  ? docs.map((d) => slipCard(d.id, d.data(), review))
+                  : [
+                      el('p', {
+                        className: 'muted',
+                        textContent: 'No slips waiting. New ones show up here by themselves.',
+                      }),
+                    ]),
+              );
+            },
+          ),
+          fs.onSnapshot(
+            fs.query(
+              fs.collection(db, 'orders'),
+              fs.where('reviewedAt', '>', new Date(Date.now() - 7 * 86400000)),
+            ),
+            (snap) => {
+              const docs = [...snap.docs].sort(
+                (a, b) => tms(b.data().reviewedAt) - tms(a.data().reviewedAt),
+              );
+              put(
+                done,
+                ...(docs.length
+                  ? docs.map((d) => {
+                      const o = d.data();
+                      const line = el('p', { style: 'margin:0' }, '…');
+                      personName(o.uid).then((n) =>
+                        put(
+                          line,
+                          el('b', { textContent: `${slipRef(d.id)} · ${n}` }),
+                          ` · ${PLAN_NAMES[o.plan]} · ${money(o.amount, o.currency)}`,
+                          o.note ? ` · ${o.note}` : '',
+                        ),
+                      );
+                      return el(
+                        'div',
+                        { className: 'card row' },
+                        el('div', { style: 'flex:1' }, line),
+                        el('span', {
+                          className: 'pill',
+                          textContent: o.status === 'paid' ? 'Approved' : 'Rejected',
+                        }),
+                      );
+                    })
+                  : [el('p', { className: 'muted', textContent: 'Nothing yet.' })]),
+              );
+            },
+          ),
+        );
+      }
+
+      function slipCard(id, o, review) {
+        const who = el('h3', { style: 'flex:1;margin:0', textContent: '…' });
+        personName(o.uid).then((n) => (who.textContent = n));
+        const preview = el('div', { className: 'muted', textContent: 'Loading the slip…' });
+        if (o.slipPath)
+          st.getBlob(st.ref(storage, o.slipPath))
+            .then((blob) => {
+              const url = URL.createObjectURL(blob);
+              put(
+                preview,
+                blob.type === 'application/pdf'
+                  ? el('a', { href: url, target: '_blank', textContent: 'Open the slip (PDF)' })
+                  : el(
+                      'a',
+                      { href: url, target: '_blank' },
+                      el('img', {
+                        src: url,
+                        alt: 'Payment slip',
+                        style: 'max-width:100%;max-height:360px;border-radius:12px;display:block',
+                      }),
+                    ),
+              );
+            })
+            .catch(() => (preview.textContent = 'The slip could not be loaded.'));
+        const reason = el('input', { placeholder: 'Reason, if you reject (the member sees this)' });
+        const msg = el('p');
+        const act = async (approve) => {
+          if (!approve && !reason.value.trim()) {
+            msg.className = 'error';
+            msg.textContent = 'Write why the slip was not accepted.';
+            return;
+          }
+          if (
+            approve &&
+            !confirm(`Approve ${slipRef(id)}? The ${PLAN_NAMES[o.plan]} plan starts now.`)
+          )
+            return;
+          buttons.forEach((b) => (b.disabled = true));
+          try {
+            await review({ orderId: id, approve, reason: reason.value.trim() });
+          } catch (e) {
+            msg.className = 'error';
+            msg.textContent = e.message;
+            buttons.forEach((b) => (b.disabled = false));
+          }
+        };
+        const buttons = [
+          el('button', {
+            className: 'primary small',
+            textContent: 'Approve',
+            onclick: () => act(true),
+          }),
+          el('button', {
+            className: 'small danger',
+            textContent: 'Reject',
+            onclick: () => act(false),
+          }),
+        ];
+        const line = (k, v) =>
+          el('div', {}, el('span', { className: 'muted', textContent: `${k}: ` }), v);
+        return el(
+          'div',
+          { className: 'card', id: `slip-${id}` },
+          el(
+            'div',
+            { className: 'row' },
+            who,
+            el('span', { className: 'pill', textContent: 'Waiting' }),
+          ),
+          el(
+            'div',
+            { className: 'three', style: 'margin:10px 0' },
+            line('Reference', el('b', { textContent: slipRef(id) })),
+            line('Amount', el('b', { textContent: money(o.amount, o.currency) })),
+            line(
+              'Plan',
+              `${PLAN_NAMES[o.plan]} (${o.kind === 'upgrade' ? 'upgrade' : o.kind === 'renew' ? 'renewal' : 'new'})`,
+            ),
+            line('Sent', when(tms(o.submittedAt))),
+            o.payerNote ? line('Member’s note', o.payerNote) : null,
+          ),
+          preview,
+          el('div', { style: 'margin-top:10px' }, reason),
+          el('div', { className: 'row', style: 'margin-top:10px' }, ...buttons),
           msg,
         );
       }

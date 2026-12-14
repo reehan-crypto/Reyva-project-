@@ -5,8 +5,8 @@ export type PaidPlan = (typeof PAID_PLANS)[number];
 export type Plan = 'free' | PaidPlan;
 export type Currency = 'MVR' | 'USD';
 export const CURRENCIES: Currency[] = ['MVR', 'USD'];
-export type GatewayId = 'bml' | 'mib' | 'test';
-export type Source = 'app_store' | 'google_play' | 'bml' | 'mib' | 'test';
+export type GatewayId = 'bml' | 'mib' | 'test' | 'transfer';
+export type Source = 'app_store' | 'google_play' | 'bml' | 'mib' | 'test' | 'transfer';
 
 /** Daily limits. swipesPerDay -1 means unlimited. Matches and chats are never limited. */
 export type DailyLimits = { swipesPerDay: number; superLikesPerDay: number };
@@ -16,6 +16,17 @@ export type BillingConfig = {
   limits: Record<Plan, DailyLimits>;
   /** Website checkout: each gateway stays off until merchant approval and testing. */
   gateways: { bml: { enabled: boolean; sandbox: boolean }; mib: { enabled: boolean } };
+  /**
+   * Bank transfer on the website: the member pays into Reyva's account and uploads the slip;
+   * the team approves it in the admin page. Bank details are shown on the checkout page.
+   */
+  bankTransfer: {
+    enabled: boolean;
+    bank: string;
+    accountName: string;
+    accountMVR: string;
+    accountUSD: string;
+  };
   /** In-app purchase (App Store, Google Play): off until the store accounts are set up. */
   stores: { appStore: { enabled: boolean }; googlePlay: { enabled: boolean } };
   /** Store product ids for each plan (the same ids in App Store Connect and Play Console). */
@@ -37,6 +48,7 @@ export const DEFAULT_CONFIG: BillingConfig = {
     professional: { swipesPerDay: -1, superLikesPerDay: 10 },
   },
   gateways: { bml: { enabled: false, sandbox: true }, mib: { enabled: false } },
+  bankTransfer: { enabled: false, bank: '', accountName: '', accountMVR: '', accountUSD: '' },
   stores: { appStore: { enabled: false }, googlePlay: { enabled: false } },
   products: {
     standard: 'reyva.standard.monthly',
@@ -80,6 +92,7 @@ export function withDefaults(stored: Partial<BillingConfig> | undefined): Billin
       bml: { ...DEFAULT_CONFIG.gateways.bml, ...s.gateways?.bml },
       mib: { ...DEFAULT_CONFIG.gateways.mib, ...s.gateways?.mib },
     },
+    bankTransfer: { ...DEFAULT_CONFIG.bankTransfer, ...s.bankTransfer },
     stores: {
       appStore: { ...DEFAULT_CONFIG.stores.appStore, ...s.stores?.appStore },
       googlePlay: { ...DEFAULT_CONFIG.stores.googlePlay, ...s.stores?.googlePlay },

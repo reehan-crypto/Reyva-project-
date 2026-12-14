@@ -3,6 +3,7 @@
 // Only these functions write subscriptions/{uid}, its payments and orders; the app and the
 // website only read them, so nobody can give themselves a plan.
 import { FieldValue, getFirestore, Timestamp, type Transaction } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
@@ -35,7 +36,7 @@ import {
 
 const db = () => getFirestore();
 const subRef = (uid: string) => db().doc(`subscriptions/${uid}`);
-const GATEWAY_SOURCES: Source[] = ['bml', 'mib', 'test'];
+const GATEWAY_SOURCES: Source[] = ['bml', 'mib', 'test', 'transfer'];
 const ts = (ms: number) => Timestamp.fromMillis(ms);
 const ms = (t: unknown) => (t instanceof Timestamp ? t.toMillis() : typeof t === 'number' ? t : 0);
 
@@ -80,12 +81,16 @@ export const startCheckout = onCall(async (req) => {
   const { plan, currency, gateway } = (req.data ?? {}) as Record<string, unknown>;
   if (!isPaidPlan(plan) || !isCurrency(currency))
     throw new HttpsError('invalid-argument', 'Pick a plan and a currency.');
-  if (gateway !== 'bml' && gateway !== 'mib' && gateway !== 'test')
+  if (gateway !== 'bml' && gateway !== 'mib' && gateway !== 'test' && gateway !== 'transfer')
     throw new HttpsError('invalid-argument', 'Pick a way to pay.');
   const config = await loadConfig();
-  const gw = gatewayFor(gateway, config);
-  if (!gw) throw new HttpsError('failed-precondition', 'This way to pay is not available yet.');
-  if (!gw.currencies.includes(currency))
+  const transfer = gateway === 'transfer';
+  const bank = config.bankTransfer;
+  const account = currency === 'MVR' ? bank.accountMVR : bank.accountUSD;
+  const gw = transfer ? null : gatewayFor(gateway, config);
+  if (transfer ? !bank.enabled || !account : !gw)
+    throw new HttpsError('failed-precondition', 'This way to pay is not available yet.');
+  if (gw && !gw.currencies.includes(currency))
     throw new HttpsError('failed-precondition', `This way to pay doesn't take ${currency}.`);
 
   const now = Date.now();
@@ -101,6 +106,13 @@ export const startCheckout = onCall(async (req) => {
       'You can move to a lower plan when your current month ends.',
     );
   }
+  // A new checkout replaces any bank transfer still waiting for its slip.
+  const waiting = await db()
+    .collection('orders')
+    .where('uid', '==', uid)
+    .where('status', '==', 'awaiting_slip')
+    .get();
+  await Promise.all(waiting.docs.map((d) => d.ref.update({ status: 'cancelled' })));
   const order = db().collection('orders').doc();
   await order.set({
     uid,
@@ -111,9 +123,22 @@ export const startCheckout = onCall(async (req) => {
     credit: quote.credit,
     amount: quote.due,
     gateway,
-    status: 'pending',
+    status: transfer ? 'awaiting_slip' : 'pending',
     createdAt: FieldValue.serverTimestamp(),
   });
+  if (transfer || !gw) {
+    // The member pays into Reyva's account, quoting this reference, then uploads the slip.
+    return {
+      orderId: order.id,
+      ...quote,
+      transfer: {
+        bank: bank.bank,
+        accountName: bank.accountName,
+        account,
+        reference: transferReference(order.id),
+      },
+    };
+  }
   try {
     const payment = await gw.createPayment({
       orderId: order.id,
@@ -145,10 +170,27 @@ export async function settleOrder(orderId: string): Promise<string> {
   if (!gw || !first.ref) return 'pending';
   const state = await gw.status(first.ref as string);
   if (state === 'pending') return 'pending';
+  return completeOrder(orderId, state, ['pending']);
+}
 
+/** The short code a member writes on a bank transfer so the team can match it: "RV-AB12CD34". */
+export const transferReference = (orderId: string) => `RV-${orderId.slice(0, 8).toUpperCase()}`;
+
+/**
+ * Records how an order ended (paid or failed) and, when paid, starts or extends the plan.
+ * Runs once per order: `from` lists the statuses the order may still be in.
+ */
+export async function completeOrder(
+  orderId: string,
+  state: 'paid' | 'failed',
+  from: string[],
+  note?: string,
+): Promise<string> {
+  const ref = db().doc(`orders/${orderId}`);
   return db().runTransaction(async (tx) => {
-    const order = (await tx.get(ref)).data()!;
-    if (order.status !== 'pending') return order.status as string;
+    const order = (await tx.get(ref)).data();
+    if (!order) return 'not-found';
+    if (!from.includes(order.status)) return order.status as string;
     const uid = order.uid as string;
     const sRef = subRef(uid);
     const prevData = (await tx.get(sRef)).data();
@@ -160,11 +202,11 @@ export async function settleOrder(orderId: string): Promise<string> {
       amount: order.amount,
       currency: order.currency,
       source: order.gateway,
-      reference: order.ref,
+      reference: order.ref ?? transferReference(orderId),
     };
     if (state === 'failed') {
-      tx.update(ref, { status: 'failed' });
-      tx.set(payment, { ...record, status: 'failed' });
+      tx.update(ref, { status: 'failed', ...(note ? { note } : {}) });
+      tx.set(payment, { ...record, status: 'failed', ...(note ? { note } : {}) });
       return 'failed';
     }
     const now = Date.now();
@@ -188,6 +230,128 @@ export async function settleOrder(orderId: string): Promise<string> {
     return 'paid';
   });
 }
+
+// ---- Bank transfer with a payment slip (website) ----------------------------------------
+
+const SLIP_TYPES = /^(image\/(jpeg|png|webp|heic)|application\/pdf)$/;
+
+/**
+ * The member uploaded the slip (Storage slips/{uid}/{orderId}/…) and taps Submit: the order
+ * waits for the team, who get an email (Firestore `mail` collection, sent by the Trigger Email
+ * extension) and see it in the admin page → Payments.
+ */
+export const submitSlip = onCall(async (req) => {
+  const uid = signedIn(req);
+  const { orderId, path, note } = (req.data ?? {}) as Record<string, unknown>;
+  if (typeof orderId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(orderId))
+    throw new HttpsError('invalid-argument', 'Unknown order.');
+  if (
+    typeof path !== 'string' ||
+    !path.startsWith(`slips/${uid}/${orderId}/`) ||
+    path.includes('..')
+  )
+    throw new HttpsError('invalid-argument', 'Upload the payment slip first.');
+  const ref = db().doc(`orders/${orderId}`);
+  const order = (await ref.get()).data();
+  if (!order || order.uid !== uid) throw new HttpsError('not-found', 'Unknown order.');
+  if (order.status !== 'awaiting_slip')
+    throw new HttpsError('failed-precondition', 'This payment was already sent for checking.');
+  const file = getStorage().bucket().file(path);
+  const [exists] = await file.exists();
+  if (!exists) throw new HttpsError('invalid-argument', 'Upload the payment slip first.');
+  const [meta] = await file.getMetadata();
+  if (!SLIP_TYPES.test(String(meta.contentType)) || Number(meta.size) > 10 * 1024 * 1024)
+    throw new HttpsError('invalid-argument', 'The slip must be a photo or PDF under 10 MB.');
+  const payerNote = typeof note === 'string' ? note.slice(0, 200) : '';
+  const reference = transferReference(orderId);
+
+  await db().runTransaction(async (tx) => {
+    const fresh = (await tx.get(ref)).data();
+    if (fresh?.status !== 'awaiting_slip')
+      throw new HttpsError('failed-precondition', 'This payment was already sent for checking.');
+    tx.update(ref, {
+      status: 'review',
+      slipPath: path,
+      payerNote,
+      submittedAt: FieldValue.serverTimestamp(),
+    });
+    tx.set(subRef(uid).collection('payments').doc(orderId), {
+      at: FieldValue.serverTimestamp(),
+      plan: order.plan,
+      amount: order.amount,
+      currency: order.currency,
+      source: 'transfer',
+      reference,
+      status: 'pending',
+    });
+  });
+
+  // Email the team (addresses kept private in config/billingPrivate).
+  const to = ((await db().doc('config/billingPrivate').get()).data()?.notifyEmails ??
+    []) as string[];
+  if (to.length) {
+    const profile = (await db().doc(`users/${uid}`).get()).data();
+    let attachments: { filename: string; path: string }[] = [];
+    try {
+      const [url] = await file.getSignedUrl({
+        action: 'read',
+        expires: Date.now() + 7 * 86_400_000,
+      });
+      attachments = [{ filename: path.split('/').pop() ?? 'slip', path: url }];
+    } catch {
+      // Emulator, or the functions account can't sign URLs: the slip is still in the admin page.
+    }
+    const lines = [
+      `${profile?.name ?? 'A member'} sent a bank transfer slip.`,
+      `Plan: ${order.plan}, ${order.currency} ${order.amount}`,
+      `Reference: ${reference}`,
+      payerNote ? `Note: ${payerNote}` : '',
+      'Approve or reject it in the Reyva admin page → Payments.',
+    ].filter(Boolean);
+    await db()
+      .collection('mail')
+      .add({
+        to,
+        message: {
+          subject: `Reyva payment slip ${reference} (${order.currency} ${order.amount})`,
+          text: lines.join('\n'),
+        },
+        ...(attachments.length ? { attachments } : {}),
+        orderId,
+      });
+  }
+  return { status: 'review', reference };
+});
+
+/** Admin page → Payments: approve (the plan starts now) or reject (with a reason) a slip. */
+export const reviewSlip = onCall(async (req) => {
+  signedIn(req);
+  if (req.auth?.token.admin !== true) throw new HttpsError('permission-denied', 'Admins only.');
+  const { orderId, approve, reason } = (req.data ?? {}) as Record<string, unknown>;
+  if (typeof orderId !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(orderId))
+    throw new HttpsError('invalid-argument', 'Unknown order.');
+  const note =
+    typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 200) : undefined;
+  if (approve !== true && !note)
+    throw new HttpsError('invalid-argument', 'Say why the slip was not accepted.');
+  const before = (await db().doc(`orders/${orderId}`).get()).data();
+  if (!before) throw new HttpsError('not-found', 'Unknown order.');
+  if (before.status !== 'review')
+    throw new HttpsError('failed-precondition', 'This slip was already reviewed.');
+  const status = await completeOrder(
+    orderId,
+    approve === true ? 'paid' : 'failed',
+    ['review'],
+    note,
+  );
+  if (status !== (approve === true ? 'paid' : 'failed'))
+    throw new HttpsError('failed-precondition', 'This slip was already reviewed.');
+  await db().doc(`orders/${orderId}`).update({
+    reviewedBy: req.auth!.uid,
+    reviewedAt: FieldValue.serverTimestamp(),
+  });
+  return { status };
+});
 
 /** The website checkout page calls this when the person comes back from the bank. */
 export const confirmCheckout = onCall(async (req) => {
@@ -295,7 +459,9 @@ export async function applyStoreState(uid: string, s: StoreState, tx?: Transacti
 }
 
 /** The token the app passes to the store with a purchase (so only this person can claim it). */
-export const billingAccountToken = onCall(async (req) => ({ token: accountTokenFor(signedIn(req)) }));
+export const billingAccountToken = onCall(async (req) => ({
+  token: accountTokenFor(signedIn(req)),
+}));
 
 /** The app calls this after a store purchase (and on restore) so the plan starts right away. */
 export const verifyStorePurchase = onCall(async (req) => {

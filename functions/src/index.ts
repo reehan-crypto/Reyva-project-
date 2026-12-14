@@ -23,7 +23,9 @@ export {
   paymentCallback,
   playNotifications,
   resumeSubscription,
+  reviewSlip,
   startCheckout,
+  submitSlip,
   verifyStorePurchase,
 } from './billing';
 import { matchNote, messageNote, notify } from './push';

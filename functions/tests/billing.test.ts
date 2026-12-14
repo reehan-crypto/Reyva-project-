@@ -13,6 +13,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
+import 'firebase/compat/storage';
 
 import {
   afterPeriod,
@@ -93,14 +94,23 @@ const subscription = (plan: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-async function account() {
+async function account(claims?: Record<string, unknown>) {
   const email = `u${Math.random().toString(36).slice(2)}@example.com`;
-  const r = await fetch(`${AUTH}/accounts:signUp?key=fake`, {
+  const signIn = (path: string) =>
+    fetch(`${AUTH}/${path}?key=fake`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: 'secret123', returnSecureToken: true }),
+    }).then((x) => x.json() as Promise<{ localId: string; idToken: string }>);
+  const r = await signIn('accounts:signUp');
+  if (!claims) return { uid: r.localId, token: r.idToken };
+  await fetch(`${AUTH}/projects/${PROJECT}/accounts:update`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password: 'secret123', returnSecureToken: true }),
-  }).then((x) => x.json() as Promise<{ localId: string; idToken: string }>);
-  return { uid: r.localId, token: r.idToken };
+    headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+    body: JSON.stringify({ localId: r.localId, customAttributes: JSON.stringify(claims) }),
+  });
+  const again = await signIn('accounts:signInWithPassword');
+  return { uid: again.localId, token: again.idToken };
 }
 
 async function call(name: string, token: string, data: unknown) {
@@ -133,6 +143,11 @@ before(async () => {
       rules: readFileSync(resolve(root, 'firebase/firestore.rules'), 'utf8'),
       host: '127.0.0.1',
       port: 8080,
+    },
+    storage: {
+      rules: readFileSync(resolve(root, 'firebase/storage.rules'), 'utf8'),
+      host: '127.0.0.1',
+      port: 9199,
     },
   });
 });
@@ -442,5 +457,94 @@ describe('website checkout (test gateway)', () => {
     assert.equal((await read('subscriptions/c1'))?.status, 'expired');
     assert.equal((await read('subscriptions/c2'))?.status, 'past_due');
     assert.equal((await read('subscriptions/c3'))?.status, 'active');
+  });
+});
+
+describe('bank transfer with a payment slip (website)', () => {
+  const BANK = {
+    enabled: true,
+    bank: 'Bank of Maldives',
+    accountName: 'Reyva Pvt Ltd',
+    accountMVR: '7730000000001',
+    accountUSD: '7730000000002',
+  };
+  const slip = Buffer.from('%PDF-1.4 test slip');
+  const upload = (uid: string, path: string, type = 'application/pdf') =>
+    env
+      .authenticatedContext(uid)
+      .storage('gs://demo-reyva.appspot.com')
+      .ref(path)
+      .put(slip, { contentType: type });
+
+  it('is off until switched on, then shows the bank details and a reference', async () => {
+    const me = await account();
+    const off = await call('startCheckout', me.token, { plan: 'standard', currency: 'MVR', gateway: 'transfer' });
+    assert.equal(off.error, 'FAILED_PRECONDITION');
+    await asServer((f) => f.doc('config/billing').set({ ...DEFAULT_CONFIG, bankTransfer: BANK }));
+    const on = await call('startCheckout', me.token, { plan: 'standard', currency: 'USD', gateway: 'transfer' });
+    const t = on.transfer as Record<string, string>;
+    assert.equal(t.account, '7730000000002');
+    assert.match(t.reference, /^RV-[A-Z0-9]{8}$/);
+    assert.equal((await read(`orders/${on.orderId}`))?.status, 'awaiting_slip');
+  });
+
+  it('slip upload, submit, email to the team, admin approves: plan starts', async () => {
+    await asServer(async (f) => {
+      await f.doc('config/billing').set({ ...DEFAULT_CONFIG, bankTransfer: BANK });
+      await f.doc('config/billingPrivate').set({ notifyEmails: ['team@reyva.test'] });
+    });
+    const me = await account();
+    const other = await account();
+    const o = await call('startCheckout', me.token, { plan: 'advanced', currency: 'MVR', gateway: 'transfer' });
+    const path = `slips/${me.uid}/${o.orderId}/slip.pdf`;
+    assert.equal((await call('submitSlip', me.token, { orderId: o.orderId, path })).error, 'INVALID_ARGUMENT');
+    await assertFails(upload(other.uid, path));
+    await assertFails(upload(me.uid, `slips/${me.uid}/${o.orderId}/x.exe`, 'application/octet-stream'));
+    await assertSucceeds(upload(me.uid, path));
+    assert.equal((await call('submitSlip', other.token, { orderId: o.orderId, path })).error, 'INVALID_ARGUMENT');
+    const sent = await call('submitSlip', me.token, { orderId: o.orderId, path, note: 'Paid from BML app' });
+    assert.equal(sent.status, 'review');
+    assert.equal((await read(`subscriptions/${me.uid}/payments/${o.orderId}`))?.status, 'pending');
+    let mail: Record<string, unknown> | undefined;
+    await asServer(async (f) => {
+      mail = (await f.collection('mail').where('orderId', '==', o.orderId).get()).docs[0]?.data();
+    });
+    assert.deepEqual(mail?.to, ['team@reyva.test']);
+    assert.match(String((mail?.message as { subject: string }).subject), /RV-/);
+    assert.equal((await call('submitSlip', me.token, { orderId: o.orderId, path })).error, 'FAILED_PRECONDITION');
+    // Only admins review; the member can't approve their own slip.
+    assert.equal((await call('reviewSlip', me.token, { orderId: o.orderId, approve: true })).error, 'PERMISSION_DENIED');
+    const admin = await account({ admin: true });
+    assert.deepEqual(await call('reviewSlip', admin.token, { orderId: o.orderId, approve: true }), { status: 'paid' });
+    const sub = (await read(`subscriptions/${me.uid}`))!;
+    assert.equal(sub.plan, 'advanced');
+    assert.equal(sub.source, 'transfer');
+    assert.equal((await read(`subscriptions/${me.uid}/payments/${o.orderId}`))?.status, 'paid');
+    assert.equal((await call('reviewSlip', admin.token, { orderId: o.orderId, approve: true })).error, 'FAILED_PRECONDITION');
+    // The admin can see the slip; another member can't.
+    await assertSucceeds(env.authenticatedContext('ada', { admin: true }).storage('gs://demo-reyva.appspot.com').ref(path).getMetadata());
+    await assertFails(env.authenticatedContext(other.uid).storage('gs://demo-reyva.appspot.com').ref(path).getMetadata());
+  });
+
+  it('a rejection needs a reason and leaves the member on their plan', async () => {
+    await asServer((f) => f.doc('config/billing').set({ ...DEFAULT_CONFIG, bankTransfer: BANK }));
+    const me = await account();
+    const o = await call('startCheckout', me.token, { plan: 'standard', currency: 'MVR', gateway: 'transfer' });
+    const path = `slips/${me.uid}/${o.orderId}/slip.jpg`;
+    await upload(me.uid, path, 'image/jpeg');
+    await call('submitSlip', me.token, { orderId: o.orderId, path });
+    const admin = await account({ admin: true });
+    assert.equal((await call('reviewSlip', admin.token, { orderId: o.orderId, approve: false })).error, 'INVALID_ARGUMENT');
+    assert.deepEqual(await call('reviewSlip', admin.token, { orderId: o.orderId, approve: false, reason: 'Amount does not match' }), { status: 'failed' });
+    assert.equal(await read(`subscriptions/${me.uid}`).then((d) => d?.plan), undefined);
+    const pay = await read(`subscriptions/${me.uid}/payments/${o.orderId}`);
+    assert.equal(pay?.status, 'failed');
+    assert.equal(pay?.note, 'Amount does not match');
+  });
+
+  it('who-gets-the-emails stays private to admins', async () => {
+    await assertFails(db('ann').doc('config/billingPrivate').get());
+    await assertFails(db('ann').doc('config/billingPrivate').set({ notifyEmails: ['me@x.com'] }));
+    await assertSucceeds(db('ada', { admin: true }).doc('config/billingPrivate').set({ notifyEmails: ['team@reyva.test'] }));
   });
 });

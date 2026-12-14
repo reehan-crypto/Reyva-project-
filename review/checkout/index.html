@@ -97,6 +97,7 @@
         padding: 3px 10px;
         border-radius: 999px;
         background: #ffffff1f;
+        white-space: nowrap;
       }
       .pill.warn {
         color: var(--warn);
@@ -216,6 +217,51 @@
       .center {
         text-align: center;
       }
+      .copy {
+        padding: 4px 10px;
+        font-size: 12px;
+        border-radius: 999px;
+        margin-left: 8px;
+      }
+      .step {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-weight: 600;
+        margin: 4px 0 10px;
+      }
+      .step i {
+        font-style: normal;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--violet);
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        flex: none;
+      }
+      .drop {
+        display: block;
+        border: 2px dashed var(--border);
+        border-radius: 18px;
+        padding: 18px;
+        text-align: center;
+        cursor: pointer;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .drop.on {
+        border-color: var(--violet);
+        color: var(--text);
+        background: #8b2cff1f;
+      }
+      .drop input {
+        display: none;
+      }
+      .warnbox {
+        border-color: #ffb02066;
+      }
     </style>
   </head>
   <body>
@@ -233,6 +279,8 @@
       // from the bank (?order=…). The billing functions check every payment with the bank before a
       // plan starts; this page never decides that anything was paid.
       // BML and MIB stay "Coming soon" until they're switched on in the admin page (Billing).
+      // Bank transfer: the member pays into Reyva's account from any bank app, uploads the slip
+      // here and taps Submit; the team gets an email and approves it in the admin page (Payments).
       // Open with ?emulator=1 on localhost to use the emulators and their test gateway.
       const V = '13.5.0';
       const CDN = `https://www.gstatic.com/firebasejs/${V}`;
@@ -240,21 +288,24 @@
       const authMod = await import(`${CDN}/firebase-auth.js`);
       const fs = await import(`${CDN}/firebase-firestore.js`);
       const fn = await import(`${CDN}/firebase-functions.js`);
+      const st = await import(`${CDN}/firebase-storage.js`);
 
       const params = new URLSearchParams(location.search);
       const emulator =
         params.has('emulator') && ['localhost', '127.0.0.1'].includes(location.hostname);
       const config = emulator
-        ? { projectId: 'demo-reyva', apiKey: 'demo' }
+        ? { projectId: 'demo-reyva', apiKey: 'demo', storageBucket: 'demo-reyva.appspot.com' }
         : await (await fetch('/__/firebase/init.json')).json();
       const app = initializeApp(config);
       const auth = authMod.getAuth(app);
       const db = fs.getFirestore(app);
       const functions = fn.getFunctions(app);
+      const storage = st.getStorage(app);
       if (emulator) {
         authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
         fs.connectFirestoreEmulator(db, '127.0.0.1', 8080);
         fn.connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+        st.connectStorageEmulator(storage, '127.0.0.1', 9199);
       }
       const call = (name, data) =>
         fn
@@ -284,6 +335,7 @@
         bml: 'Bank of Maldives',
         mib: 'Maldives Islamic Bank',
         test: 'Test payment',
+        transfer: 'Bank transfer',
         app_store: 'App Store',
         google_play: 'Google Play',
       };
@@ -300,6 +352,7 @@
           professional: { swipesPerDay: -1, superLikesPerDay: 10 },
         },
         gateways: { bml: { enabled: false }, mib: { enabled: false } },
+        bankTransfer: { enabled: false },
       };
       const DAY = 86400000;
       const money = (n, c) =>
@@ -331,7 +384,11 @@
       let sub = null;
       let payments = [];
       let stops = [];
+      let orders = [];
       const state = { currency: 'MVR', plan: null, gateway: null, busy: false, error: '' };
+      // The bank transfer being paid right now: slip file, note, upload progress.
+      const slip = { file: null, note: '', busy: false, error: '', hidden: null };
+      const reference = (orderId) => `RV-${orderId.slice(0, 8).toUpperCase()}`;
 
       // ---- Sign-in: the same account as in the app ----------------------------------------------
       authMod.onAuthStateChanged(auth, (user) => {
@@ -361,6 +418,7 @@
                 prices: { ...DEFAULTS.prices, ...d.prices },
                 limits: { ...DEFAULTS.limits, ...d.limits },
                 gateways: { ...DEFAULTS.gateways, ...d.gateways },
+                bankTransfer: { ...DEFAULTS.bankTransfer, ...d.bankTransfer },
               };
               go('settings');
             },
@@ -380,6 +438,21 @@
               payments = s.docs.map((d) => ({ id: d.id, ...d.data() }));
               if (ready.settings && ready.sub) render();
             },
+          ),
+          // Bank transfers still open (waiting for the slip, or being checked by the team).
+          fs.onSnapshot(
+            fs.query(
+              fs.collection(db, 'orders'),
+              fs.where('uid', '==', user.uid),
+              fs.where('status', 'in', ['awaiting_slip', 'review']),
+            ),
+            (s) => {
+              orders = s.docs
+                .map((d) => ({ id: d.id, ...d.data() }))
+                .sort((x, y) => ms(y.createdAt) - ms(x.createdAt));
+              if (ready.settings && ready.sub) render();
+            },
+            () => {},
           ),
         );
         if (params.get('order')) confirmOrder(params.get('order'));
@@ -508,17 +581,24 @@
         const cur = current();
         const mine = cur ? cur.plan : 'free';
         const store = cur && (cur.source === 'app_store' || cur.source === 'google_play');
+        const checking = orders.find((o) => o.status === 'review');
+        const open = orders.find((o) => o.status === 'awaiting_slip' && o.id !== slip.hidden);
         put(
           $app,
           el('h1', { textContent: 'Your Reyva plan' }),
           resultCard(),
+          rejectedCard(),
           planCard(cur),
-          store
-            ? el('p', {
-                className: 'muted',
-                textContent: `This plan was bought in ${SOURCES[cur.source]}. Change or cancel it there.`,
-              })
-            : choose(cur, mine),
+          checking
+            ? checkingCard(checking)
+            : open
+              ? transferCard(open)
+              : store
+                ? el('p', {
+                    className: 'muted',
+                    textContent: `This plan was bought in ${SOURCES[cur.source]}. Change or cancel it there.`,
+                  })
+                : choose(cur, mine),
           history_(),
           el('p', {
             className: 'muted center',
@@ -684,9 +764,15 @@
         const gateways = [
           ['bml', 'Bank of Maldives', 'Visa, Mastercard, Amex or BML card', '#E30613'],
           ['mib', 'Maldives Islamic Bank', 'MIB card or Faisa', '#0B6E4F'],
+          ['transfer', 'Bank transfer', 'Pay from any bank app, then upload the slip', '#30263D'],
           ...(emulator ? [['test', 'Test payment', 'Emulator only', '#8B2CFF']] : []),
         ];
-        const live = (g) => g === 'test' || settings.gateways[g]?.enabled;
+        const live = (g) =>
+          g === 'test' ||
+          (g === 'transfer'
+            ? settings.bankTransfer.enabled &&
+              !!settings.bankTransfer[state.currency === 'MVR' ? 'accountMVR' : 'accountUSD']
+            : settings.gateways[g]?.enabled);
         if (state.gateway && !live(state.gateway)) state.gateway = null;
         // The server works out the real amount (upgrade credit) when the payment starts.
         const price = settings.prices[state.plan][state.currency];
@@ -705,7 +791,13 @@
           className: 'primary',
           id: 'pay',
           disabled: state.busy || !state.gateway,
-          textContent: state.busy ? 'Opening your bank…' : `Pay ${money(due, state.currency)}`,
+          textContent: state.busy
+            ? state.gateway === 'transfer'
+              ? 'Getting the bank details…'
+              : 'Opening your bank…'
+            : state.gateway === 'transfer'
+              ? `Pay ${money(due, state.currency)} by bank transfer`
+              : `Pay ${money(due, state.currency)}`,
           onclick: async () => {
             state.busy = true;
             state.error = '';
@@ -716,6 +808,15 @@
                 currency: state.currency,
                 gateway: state.gateway,
               });
+              if (r.transfer) {
+                // The order shows up through the listener with the bank details.
+                state.busy = false;
+                slip.hidden = null;
+                Object.assign(slip, { file: null, note: '', error: '' });
+                render();
+                scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+              }
               location.assign(r.url);
             } catch (e) {
               state.busy = false;
@@ -798,7 +899,7 @@
                 el('span', {
                   className: 'mark',
                   style: `background:${color}`,
-                  textContent: id.toUpperCase(),
+                  textContent: id === 'transfer' ? '⇄' : id.toUpperCase(),
                 }),
                 el(
                   'span',
@@ -815,10 +916,194 @@
           el('p', {
             className: 'muted',
             textContent:
-              'You’ll finish paying on the bank’s secure page. Reyva never sees your card number. Each payment covers one month; renew here before it ends.',
+              state.gateway === 'transfer'
+                ? 'You’ll get Reyva’s account details and a reference. Your plan starts once the team checks your slip, usually within one working day. Each payment covers one month.'
+                : 'You’ll finish paying on the bank’s secure page. Reyva never sees your card number. Each payment covers one month; renew here before it ends.',
           }),
           state.error ? el('p', { className: 'error', textContent: state.error }) : null,
           el('div', { style: 'margin-top:14px' }, pay),
+        );
+      }
+
+      // ---- Bank transfer --------------------------------------------------------------------------
+      function copyLine(label, value) {
+        const btn = el('button', {
+          className: 'copy',
+          textContent: 'Copy',
+          onclick: async () => {
+            await navigator.clipboard?.writeText(value).catch(() => {});
+            btn.textContent = 'Copied';
+          },
+        });
+        return el(
+          'div',
+          { className: 'line', style: 'align-items:center' },
+          el('span', { textContent: label }),
+          el('span', {}, el('b', { textContent: value }), btn),
+        );
+      }
+
+      function transferCard(order) {
+        const bank = settings.bankTransfer;
+        const account = order.currency === 'MVR' ? bank.accountMVR : bank.accountUSD;
+        const ref = reference(order.id);
+        const fileInput = el('input', {
+          type: 'file',
+          id: 'slip-file',
+          accept: 'image/jpeg,image/png,image/webp,image/heic,application/pdf',
+          onchange: () => {
+            const f = fileInput.files[0];
+            slip.error =
+              f && f.size > 10 * 1024 * 1024 ? 'The slip must be a photo or PDF under 10 MB.' : '';
+            slip.file = slip.error ? null : f;
+            render();
+          },
+        });
+        const note = el('input', {
+          id: 'slip-note',
+          placeholder: 'Anything we should know? (optional)',
+          maxLength: 200,
+          value: slip.note,
+          oninput: () => (slip.note = note.value),
+        });
+        const submit = el('button', {
+          className: 'primary',
+          id: 'submit-slip',
+          disabled: slip.busy || !slip.file,
+          textContent: slip.busy ? 'Sending…' : 'Submit slip',
+          onclick: async () => {
+            slip.busy = true;
+            slip.error = '';
+            render();
+            try {
+              const f = slip.file;
+              const name = `${Date.now()}-${f.name.replace(/[^\w.-]+/g, '_').slice(-60)}`;
+              const path = `slips/${auth.currentUser.uid}/${order.id}/${name}`;
+              await st.uploadBytes(st.ref(storage, path), f, {
+                contentType: f.type || 'application/octet-stream',
+              });
+              await call('submitSlip', { orderId: order.id, path, note: slip.note.trim() });
+              Object.assign(slip, { file: null, note: '', busy: false });
+            } catch (e) {
+              slip.busy = false;
+              slip.error = e?.code?.startsWith?.('storage/')
+                ? 'The slip couldn’t be uploaded. Use a photo or PDF under 10 MB.'
+                : (e.message ?? 'Something went wrong. Try again.');
+              render();
+            }
+          },
+        });
+        return el(
+          'div',
+          { id: 'transfer' },
+          el('h2', { textContent: `Pay ${NAMES[order.plan]} by bank transfer` }),
+          el(
+            'div',
+            { className: 'card' },
+            el('div', { className: 'step' }, el('i', { textContent: '1' }), 'Send the payment'),
+            el('p', {
+              className: 'muted',
+              textContent:
+                'From your bank app (BML, MIB or any other bank), transfer the exact amount to this account. Put the reference in the remarks so we can find it.',
+            }),
+            copyLine('Amount', money(order.amount, order.currency)),
+            el(
+              'div',
+              { className: 'line' },
+              el('span', { textContent: 'Bank' }),
+              el('b', { textContent: bank.bank || '—' }),
+            ),
+            el(
+              'div',
+              { className: 'line' },
+              el('span', { textContent: 'Account name' }),
+              el('b', { textContent: bank.accountName || '—' }),
+            ),
+            copyLine(`Account (${order.currency})`, account || '—'),
+            copyLine('Reference', ref),
+          ),
+          el(
+            'div',
+            { className: 'card' },
+            el(
+              'div',
+              { className: 'step' },
+              el('i', { textContent: '2' }),
+              'Upload the payment slip',
+            ),
+            el(
+              'label',
+              { className: `drop${slip.file ? ' on' : ''}` },
+              fileInput,
+              slip.file
+                ? el('b', { textContent: slip.file.name })
+                : 'Tap to choose a screenshot or PDF of the slip',
+              el('div', {
+                className: 'muted',
+                textContent: slip.file
+                  ? 'Tap to choose another'
+                  : 'JPG, PNG, HEIC or PDF, up to 10 MB',
+              }),
+            ),
+            el('div', { style: 'margin-top:10px' }, note),
+          ),
+          slip.error ? el('p', { className: 'error', textContent: slip.error }) : null,
+          el('div', { style: 'margin-top:14px' }, submit),
+          el('p', {
+            className: 'muted center',
+            textContent:
+              'The Reyva team checks slips within one working day. Your plan starts as soon as it’s approved.',
+          }),
+          el(
+            'div',
+            { className: 'center' },
+            el('button', {
+              className: 'link',
+              textContent: 'Choose another way to pay',
+              onclick: () => {
+                slip.hidden = order.id;
+                render();
+              },
+            }),
+          ),
+        );
+      }
+
+      function checkingCard(order) {
+        return el(
+          'div',
+          { className: 'card', id: 'checking' },
+          el(
+            'div',
+            { className: 'row' },
+            el('b', { textContent: 'We’re checking your payment slip' }),
+            el('span', { className: 'pill warn', textContent: 'Checking' }),
+          ),
+          el('p', {
+            className: 'muted',
+            textContent: `${NAMES[order.plan]} · ${money(order.amount, order.currency)} · ${reference(order.id)}`,
+          }),
+          el('p', {
+            className: 'muted',
+            textContent:
+              'The Reyva team usually checks slips within one working day. Your plan starts in the app as soon as it’s approved, and this page updates by itself.',
+          }),
+        );
+      }
+
+      function rejectedCard() {
+        const p = payments[0];
+        if (!p || p.source !== 'transfer' || p.status !== 'failed') return null;
+        if (Date.now() - ms(p.at) > 7 * DAY || orders.length) return null;
+        return el(
+          'div',
+          { className: 'card warnbox', id: 'rejected' },
+          el('b', { textContent: 'Your payment slip wasn’t accepted' }),
+          el('p', { className: 'muted', textContent: p.note ?? '' }),
+          el('p', {
+            className: 'muted',
+            textContent: `Reference ${p.reference}. You can pay again below, or contact Reyva if you already sent the money.`,
+          }),
         );
       }
 
@@ -846,6 +1131,9 @@
                         className: 'muted',
                         textContent: `${SOURCES[p.source] ?? p.source} · ${p.reference ?? p.id}`,
                       }),
+                      p.status === 'failed' && p.note
+                        ? el('div', { className: 'muted', textContent: `Not accepted: ${p.note}` })
+                        : null,
                     ),
                     el(
                       'div',
@@ -859,9 +1147,13 @@
                           textContent:
                             p.status === 'paid'
                               ? 'Paid'
-                              : p.status === 'failed'
-                                ? 'Failed'
-                                : 'Refunded',
+                              : p.status === 'pending'
+                                ? 'Checking'
+                                : p.status === 'failed'
+                                  ? p.source === 'transfer'
+                                    ? 'Not accepted'
+                                    : 'Failed'
+                                  : 'Refunded',
                         }),
                       ),
                     ),

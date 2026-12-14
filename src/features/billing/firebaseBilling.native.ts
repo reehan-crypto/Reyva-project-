@@ -107,6 +107,7 @@ export const firebaseBilling: BillingBackend = {
             source: d.source,
             status: d.status,
             reference: d.reference ?? p.id,
+            ...(typeof d.note === 'string' ? { note: d.note } : {}),
           };
         }),
       ),

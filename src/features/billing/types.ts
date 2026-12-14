@@ -19,7 +19,7 @@ export type Plan = { id: PlanId; name: string; tagline: string; perks: string[];
 export type Prices = Record<PaidPlanId, Record<Currency, number>>;
 
 /** Where a subscription was bought. Gateways switch on once merchant approval and tests are done. */
-export type PaymentSource = 'app_store' | 'google_play' | 'bml' | 'mib' | 'test';
+export type PaymentSource = 'app_store' | 'google_play' | 'bml' | 'mib' | 'transfer' | 'test';
 export const STORE_SOURCES: PaymentSource[] = ['app_store', 'google_play'];
 
 export type SubscriptionStatus =
@@ -49,9 +49,12 @@ export type Payment = {
   /** MVR or USD; a store may charge in another currency. */
   currency: Currency | string;
   source: PaymentSource;
-  status: 'paid' | 'failed' | 'refunded';
+  /** pending: a bank transfer slip the Reyva team is still checking (website). */
+  status: 'paid' | 'pending' | 'failed' | 'refunded';
   /** Gateway reference, shown for support. */
   reference: string;
+  /** Why a bank transfer slip was not accepted. */
+  note?: string;
 };
 
 /** A payment option at checkout and whether it can take payments yet. */
