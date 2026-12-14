@@ -307,7 +307,7 @@ export function SwipeCard({
           ) : null}
         </View>
 
-        <View style={{ position: 'absolute', left: s(9), top: s(553) }}>
+        <View style={{ position: 'absolute', left: s(9), bottom: s(19) }}>
           <ActionTray onAction={onAction} onLongAction={onLongAction} />
         </View>
       </Animated.View>
