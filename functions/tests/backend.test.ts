@@ -54,6 +54,29 @@ const seed = (...uids: string[]) =>
 const db = (uid?: string) =>
   (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
 
+/** Today in the Maldives as the rules count it (UTC+5), like 20261213. */
+const maldivesDay = (ms = Date.now()) => {
+  const d = new Date(ms + 5 * 60 * 60 * 1000);
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+};
+
+/** Swipes like the app does: the swipe and today's count in usage/{uid}, in one transaction. */
+const swipe = (uid: string, to: string, action: string, from = uid) => {
+  const f = db(uid);
+  return f.runTransaction(async (tx) => {
+    const u = f.doc(`usage/${uid}`);
+    const cur = (await tx.get(u)).data();
+    const day = maldivesDay();
+    const same = cur?.day === day;
+    tx.set(u, {
+      day,
+      swipes: (same ? cur!.swipes : 0) + 1,
+      stars: (same ? cur!.stars : 0) + (action === 'star' ? 1 : 0),
+    });
+    tx.set(f.doc(`swipes/${from}_${to}`), { from, to, action });
+  });
+};
+
 async function waitFor<T>(read: () => Promise<T | undefined>, ms = 15000): Promise<T> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -153,12 +176,8 @@ describe('deck query', () => {
 
 describe('swipes and matches', () => {
   it('only the swiper can write or read a swipe', async () => {
-    await assertSucceeds(
-      db('alice').doc('swipes/alice_bob').set({ from: 'alice', to: 'bob', action: 'pass' }),
-    );
-    await assertFails(
-      db('alice').doc('swipes/bob_alice').set({ from: 'bob', to: 'alice', action: 'like' }),
-    );
+    await assertSucceeds(swipe('alice', 'bob', 'pass', 'alice'));
+    await assertFails(swipe('alice', 'alice', 'like', 'bob'));
     await assertFails(db('bob').doc('swipes/alice_bob').get());
     await assertSucceeds(db('alice').doc('swipes/alice_bob').get());
   });
@@ -169,19 +188,11 @@ describe('swipes and matches', () => {
         .doc('users/nia')
         .set(profile('nia', { photos: [], visible: false })),
     );
-    await assertFails(
-      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'like' }),
-    );
-    await assertFails(
-      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'star' }),
-    );
-    await assertSucceeds(
-      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'pass' }),
-    );
+    await assertFails(swipe('nia', 'bob', 'like', 'nia'));
+    await assertFails(swipe('nia', 'bob', 'star', 'nia'));
+    await assertSucceeds(swipe('nia', 'bob', 'pass', 'nia'));
     await seed('nia');
-    await assertSucceeds(
-      db('nia').doc('swipes/nia_bob').set({ from: 'nia', to: 'bob', action: 'like' }),
-    );
+    await assertSucceeds(swipe('nia', 'bob', 'like', 'nia'));
   });
   it('nobody can create a match directly', async () => {
     await assertFails(
@@ -192,8 +203,8 @@ describe('swipes and matches', () => {
   });
   it('a like back makes a match that both can read, and a third person cannot', async () => {
     await seed('alice', 'bob');
-    await db('alice').doc('swipes/alice_bob').set({ from: 'alice', to: 'bob', action: 'like' });
-    await db('bob').doc('swipes/bob_alice').set({ from: 'bob', to: 'alice', action: 'star' });
+    await swipe('alice', 'bob', 'like', 'alice');
+    await swipe('bob', 'alice', 'star', 'bob');
     const match = await waitFor(async () => {
       const s = await db('alice')
         .doc('matches/alice_bob')
@@ -207,8 +218,8 @@ describe('swipes and matches', () => {
   });
   it('a pass never makes a match', async () => {
     await seed('alice', 'bob');
-    await db('alice').doc('swipes/alice_bob').set({ from: 'alice', to: 'bob', action: 'like' });
-    await db('bob').doc('swipes/bob_alice').set({ from: 'bob', to: 'alice', action: 'pass' });
+    await swipe('alice', 'bob', 'like', 'alice');
+    await swipe('bob', 'alice', 'pass', 'bob');
     await new Promise((r) => setTimeout(r, 3000));
     await env.withSecurityRulesDisabled(async (ctx) => {
       assert.equal((await ctx.firestore().doc('matches/alice_bob').get()).exists, false);

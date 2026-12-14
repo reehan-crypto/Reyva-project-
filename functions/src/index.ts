@@ -13,6 +13,22 @@ import { onObjectFinalized } from 'firebase-functions/v2/storage';
 import { setGlobalOptions } from 'firebase-functions/v2';
 
 import { cleanUpActivity, processCover } from './activities';
+export {
+  appStoreNotifications,
+  billingAccountToken,
+  cancelSubscription,
+  confirmCheckout,
+  expireSubscriptions,
+  onSubscriptionWritten,
+  paymentCallback,
+  playNotifications,
+  resumeSubscription,
+  reviewSlip,
+  startCheckout,
+  submitSlip,
+  verifyStorePurchase,
+} from './billing';
+export { likesYouTeaser } from './billing/teaser';
 import { matchNote, messageNote, notify } from './push';
 import { decided, expireOldRequests } from './verify';
 
@@ -129,7 +145,8 @@ export const onMatchDeleted = onDocumentDeleted('matches/{matchId}', async (even
  * Delete account (required by the App Store): when a sign-in account is deleted, remove the
  * profile, private details, photos, swipes, matches with their messages, blocks, and any ID
  * verification request with its ID photos.
- * Reports someone filed stay for the safety team.
+ * Reports someone filed stay for the safety team, and payment records (subscriptions, orders)
+ * stay for the accounts.
  */
 export const onUserDeleted = authV1.user().onDelete(async (user) => {
   const uid = user.uid;
@@ -151,6 +168,7 @@ export const onUserDeleted = authV1.user().onDelete(async (user) => {
     .deleteFiles({ prefix: `users/${uid}/` })
     .catch(() => undefined);
   await db.doc(`verifications/${uid}`).delete();
+  await db.doc(`usage/${uid}`).delete();
   await getStorage()
     .bucket()
     .deleteFiles({ prefix: `verification/${uid}/` })

@@ -10,6 +10,26 @@ service cloud.firestore {
     function reviewer() { return signedIn() && request.auth.token.get('reviewer', false) == true; }
     // Reyva team members who publish Discover activities (custom claim, `npm run admin`).
     function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+    // Today in the Maldives (UTC+5) as a number like 20261213: daily limits reset at midnight.
+    function today() {
+      let t = request.time + duration.value(5, 'h');
+      return t.year() * 10000 + t.month() * 100 + t.day();
+    }
+    // Daily swipe and Super Like limits of the person's plan (billing, milestone 14).
+    // swipesPerDay -1 means unlimited. Prices and limits live in config/billing (admin page).
+    function limits() {
+      let sp = /databases/$(database)/documents/subscriptions/$(request.auth.uid);
+      let cp = /databases/$(database)/documents/config/billing;
+      let plan = exists(sp) && get(sp).data.accessUntil > request.time
+        && get(sp).data.status != 'expired' ? get(sp).data.plan : 'free';
+      let defaults = {
+        'free': {'swipesPerDay': 30, 'superLikesPerDay': 1},
+        'standard': {'swipesPerDay': -1, 'superLikesPerDay': 3},
+        'advanced': {'swipesPerDay': -1, 'superLikesPerDay': 5},
+        'professional': {'swipesPerDay': -1, 'superLikesPerDay': 10}
+      };
+      return exists(cp) ? get(cp).data.limits.get(plan, defaults[plan]) : defaults[plan];
+    }
 
     // Public profile. Anyone signed in may read; only the owner writes, with sane values.
     match /users/{uid} {
@@ -38,7 +58,9 @@ service cloud.firestore {
           // Only the server gives the verified tick; changing your first name removes it.
           && p.get('verified', false) == (resource != null
             && resource.data.get('verified', false)
-            && p.name == resource.data.name);
+            && p.name == resource.data.name)
+          // Professional plan: shown earlier on Home. Only the server sets it.
+          && p.get('priority', false) == (resource != null && resource.data.get('priority', false));
       }
 
       // Birthday and other private details: owner only (reviewers read the birthday to check
@@ -67,7 +89,89 @@ service cloud.firestore {
         && request.resource.data.action in ['like', 'pass', 'star']
         // Liking needs a photo of your own; looking around and passing don't.
         && (request.resource.data.action == 'pass'
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.photos.size() > 0);
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.photos.size() > 0)
+        && counted();
+
+      // Every swipe adds one to today's count in usage/{uid}, in the same write, and stays
+      // within the plan's daily limits (Super Likes also count as swipes).
+      function counted() {
+        let up = /databases/$(database)/documents/usage/$(request.auth.uid);
+        let before = exists(up) && get(up).data.day == today()
+          ? get(up).data : {'swipes': 0, 'stars': 0};
+        let after = getAfter(up).data;
+        let lim = limits();
+        return after.day == today()
+          && after.swipes == before.swipes + 1
+          && after.stars == before.stars + (request.resource.data.action == 'star' ? 1 : 0)
+          && (lim.swipesPerDay < 0 || after.swipes <= lim.swipesPerDay)
+          && after.stars <= lim.superLikesPerDay;
+      }
+    }
+
+    // Today's swipe counts. Only the owner writes, one step at a time; a new day starts at 0.
+    match /usage/{uid} {
+      allow read: if isMe(uid);
+      allow create, update: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['day', 'swipes', 'stars'])
+        && request.resource.data.day == today()
+        && request.resource.data.swipes is int && request.resource.data.stars is int
+        && request.resource.data.stars <= request.resource.data.swipes
+        && (resource == null || resource.data.day != today()
+          ? request.resource.data.swipes <= 1
+          : request.resource.data.swipes - resource.data.swipes in [0, 1]
+            && request.resource.data.stars - resource.data.stars in [0, 1]);
+    }
+
+    // Plans and payments: written by the billing functions only, read by their owner.
+    match /subscriptions/{uid} {
+      allow read: if isMe(uid);
+      match /payments/{paymentId} {
+        allow read: if isMe(uid);
+      }
+    }
+    match /orders/{orderId} {
+      // Admins list bank transfer slips waiting for review (admin page → Payments).
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || admin());
+    }
+    // Who gets the payment slip emails: admins only.
+    match /config/billingPrivate {
+      allow read: if admin();
+      allow write: if admin() && request.resource.data.keys().hasOnly(['notifyEmails'])
+        && strings(request.resource.data.notifyEmails, 10);
+    }
+
+    // Prices (MVR and USD separately), daily limits and gateway switches. Anyone may read the
+    // prices; Reyva admins change them on the admin page.
+    match /config/billing {
+      allow read: if true;
+      allow write: if admin() && validBilling(request.resource.data);
+
+      function price(p) {
+        return p.keys().hasOnly(['MVR', 'USD']) && p.MVR is number && p.MVR > 0
+          && p.USD is number && p.USD > 0;
+      }
+      function lim(l) {
+        return l.keys().hasOnly(['swipesPerDay', 'superLikesPerDay'])
+          && l.swipesPerDay is int && l.swipesPerDay >= -1
+          && l.superLikesPerDay is int && l.superLikesPerDay >= 0;
+      }
+      function validBilling(c) {
+        return c.keys().hasOnly(['prices', 'limits', 'gateways', 'bankTransfer', 'stores', 'products', 'siteUrl', 'updatedAt', 'updatedBy'])
+          && c.prices.keys().hasOnly(['standard', 'advanced', 'professional'])
+          && price(c.prices.standard) && price(c.prices.advanced) && price(c.prices.professional)
+          && c.limits.keys().hasOnly(['free', 'standard', 'advanced', 'professional'])
+          && lim(c.limits.free) && lim(c.limits.standard) && lim(c.limits.advanced)
+          && lim(c.limits.professional)
+          && c.gateways.bml.enabled is bool && c.gateways.bml.sandbox is bool
+          && c.gateways.mib.enabled is bool
+          && (!('bankTransfer' in c) || (c.bankTransfer.enabled is bool
+            && c.bankTransfer.bank is string && c.bankTransfer.accountName is string
+            && c.bankTransfer.accountMVR is string && c.bankTransfer.accountUSD is string))
+          && c.stores.appStore.enabled is bool && c.stores.googlePlay.enabled is bool
+          && c.products.standard is string && c.products.advanced is string
+          && c.products.professional is string
+          && c.siteUrl is string && c.siteUrl.size() <= 200;
+      }
     }
 
     // Matches are created by the onSwipe function only. The two people can read them, reset their

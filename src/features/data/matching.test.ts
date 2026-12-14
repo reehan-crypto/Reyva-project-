@@ -119,6 +119,16 @@ describe('buildDeck', () => {
       ['b'],
     );
   });
+  it('puts Professional (priority) profiles first, then the usual order', () => {
+    const deck = buildDeck(me, [
+      person('near-dv', { languages: ['dv'] }),
+      person('far-hi-pro', { languages: ['hi'], location: HULHUMALE, priority: true }),
+    ]);
+    assert.deepEqual(
+      deck.map((p) => p.uid),
+      ['far-hi-pro', 'near-dv'],
+    );
+  });
   it('puts shared languages first, then nearest', () => {
     const deck = buildDeck(me, [
       person('far-dv', { languages: ['dv'], location: HULHUMALE }),

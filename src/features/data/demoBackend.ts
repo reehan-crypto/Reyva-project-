@@ -1,3 +1,4 @@
+import { recordDemoSwipe } from '@/features/billing/demoBilling';
 import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/types';
 
 import type { Backend } from './backend';
@@ -128,6 +129,8 @@ export const demoBackend: Backend = {
     const me = profiles.get(from);
     if (action !== 'pass' && me && !canLike(me)) throw new Error('Add a photo to like people.');
     swipes.set(`${from}_${to}`, action);
+    // Today's count, like usage/{uid} on Firebase (Home checks the plan's daily limits).
+    recordDemoSwipe(action === 'star');
     if (action !== 'pass' && liked(to, from)) {
       const id = matchId(from, to);
       if (!matches.has(id)) {

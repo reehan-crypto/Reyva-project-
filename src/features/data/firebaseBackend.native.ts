@@ -11,6 +11,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -18,6 +19,8 @@ import {
 } from '@react-native-firebase/firestore';
 import { getDownloadURL, getStorage, putFile, ref } from '@react-native-firebase/storage';
 
+import { nextUsage } from '@/features/billing/plans';
+import type { Usage } from '@/features/billing/types';
 import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/types';
 
 import type { Backend } from './backend';
@@ -62,13 +65,19 @@ export const firebaseBackend: Backend = {
 
   async saveProfile(profile, birthday) {
     // `visible` (basics done and a photo) is what Home's query asks for; the rules check it.
-    await setDoc(doc(db(), 'users', profile.uid), {
-      ...profile,
-      visible: isVisible(profile),
-      // The server sets the tick; the rules only let it stay or be dropped (new first name).
-      verified: !!profile.verified,
-      updatedAt: serverTimestamp(),
-    });
+    // Merged, so `priority` (Professional plan, set by the server) stays as it is.
+    const { priority: _priority, ...mine } = profile;
+    await setDoc(
+      doc(db(), 'users', profile.uid),
+      {
+        ...mine,
+        visible: isVisible(profile),
+        // The server sets the tick; the rules only let it stay or be dropped (new first name).
+        verified: !!profile.verified,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
     if (birthday) await setDoc(doc(db(), 'users', profile.uid, 'private', 'info'), { birthday });
   },
 
@@ -110,7 +119,14 @@ export const firebaseBackend: Backend = {
   },
 
   async swipe(from, to, action) {
-    await setDoc(doc(db(), 'swipes', `${from}_${to}`), { from, to, action, at: serverTimestamp() });
+    // The swipe and today's count go together; the rules refuse swipes past the plan's
+    // daily limits (billing, milestone 14).
+    const usage = doc(db(), 'usage', from);
+    await runTransaction(db(), async (tx) => {
+      const current = (await tx.get(usage)).data() as Usage | undefined;
+      tx.set(usage, nextUsage(current ?? null, action === 'star', Date.now()));
+      tx.set(doc(db(), 'swipes', `${from}_${to}`), { from, to, action, at: serverTimestamp() });
+    });
   },
 
   onMatches(uid, cb) {

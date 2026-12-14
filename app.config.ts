@@ -33,8 +33,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   if (firebaseReady) {
     plugins.push('@react-native-firebase/app', '@react-native-firebase/auth', [
       'expo-build-properties',
-      { ios: { useFrameworks: 'static', forceStaticLinking: ['RNFBApp', 'RNFBAuth', 'RNFBFirestore', 'RNFBStorage'] } },
+      { ios: { useFrameworks: 'static', forceStaticLinking: ['RNFBApp', 'RNFBAuth', 'RNFBFirestore', 'RNFBStorage', 'RNFBFunctions'] } },
     ]);
+    // App Store / Google Play subscriptions (billing, milestone 14).
+    plugins.push('expo-iap');
     if (googleScheme) {
       plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme: googleScheme }]);
     }

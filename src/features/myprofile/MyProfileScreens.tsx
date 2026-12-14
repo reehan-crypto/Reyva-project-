@@ -26,6 +26,7 @@ import {
 import { appearanceLabel, fonts, gradients, useKitScale, useTheme } from '@/theme';
 
 import { CompleteProfileCard } from './CompleteProfileCard';
+import { usePlanLabel } from '@/features/billing';
 import { NameTick, VerifyCard } from '@/features/verify';
 import { keepsTick } from '@/features/verify/rules';
 
@@ -50,6 +51,7 @@ function confirm(title: string, message: string, action: string, onYes: () => vo
 
 export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: TabKey) => void }) {
   const { colors, appearance } = useTheme();
+  const planLabel = usePlanLabel(me.uid);
   const s = useKitScale();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -203,6 +205,12 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
             overflow: 'hidden',
           }}
         >
+          {row(
+            'Billing & Subscription',
+            () => router.push('/my-profile/billing'),
+            false,
+            planLabel,
+          )}
           {row('Match preferences', () => router.push('/my-profile/preferences'))}
           {row('Notifications', () => router.push('/my-profile/notifications'))}
           {row(
