@@ -22,8 +22,8 @@ const ROUNDS = 3; // then it rests on the busiest category
 /**
  * The Live faces button on Home (Reehan picked version 3, 2026-12-14): three faces of people in
  * one Quick Meet category and a line like "17 up for coffee", rolling to the next category every
- * 3 seconds. It stops after a few rounds, stays still with Reduce motion, skips empty categories,
- * and opens the category it shows.
+ * 3 seconds. It stops after a few rounds, stays still with Reduce motion and skips empty
+ * categories. Tapping always opens the Quick Meet page with all four categories (Reehan).
  */
 export function LiveFacesButton({ me }: { me: UserProfile }) {
   const s = useKitScale();
@@ -67,8 +67,8 @@ export function LiveFacesButton({ me }: { me: UserProfile }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={plan ? `Quick Meet: ${line}` : 'Quick Meet'}
-      onPress={() => router.push(plan ? `/quick-meet/${plan}` : '/quick-meet')}
+      accessibilityLabel={plan ? `Quick Meet, ${line}` : 'Quick Meet'}
+      onPress={() => router.push('/quick-meet')}
       style={({ pressed }) => ({
         opacity: pressed ? 0.85 : 1,
         borderRadius: s(20),

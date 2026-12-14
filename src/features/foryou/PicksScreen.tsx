@@ -2,11 +2,13 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KitText, type ProfileAction } from '@/components/kit';
 import { UpgradeSheet, useAllowance } from '@/features/billing';
 import { untilMidnight } from '@/features/billing/plans';
 import { backend, canLike, type DailyPick, type UserProfile } from '@/features/data';
+import { FitCard } from '@/features/profile/FitCard';
 import { holdLike } from '@/features/profile/pendingLikes';
 import { type SwipeDirection, SwipeCard } from '@/features/profile/SwipeCard';
 import { fonts, useColors, useKitScale } from '@/theme';
@@ -24,6 +26,7 @@ export function PicksScreen({ me }: { me: UserProfile }) {
   const colors = useColors();
   const g = useGlass();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { picks, total } = usePicks(me);
   // The list as it was when the screen opened, so the count reads 2/5, 3/5…
   const [list, setList] = useState<DailyPick[] | null>(null);
@@ -116,23 +119,26 @@ export function PicksScreen({ me }: { me: UserProfile }) {
   } else {
     body = (
       <>
-        <View style={{ height: s(634), marginTop: s(16) }}>
-          <SwipeCard
-            key={pick.profile.uid}
-            profile={pick.profile}
-            isTop
-            photoIndex={photoIndex}
-            onPhotoChange={setPhotoIndex}
-            command={command}
-            onAction={onAction}
-            onLongAction={(a) => {
-              if (a !== 'like') return;
-              if (!canLike(me)) return router.push('/my-profile/edit');
-              setNoteSheet(true);
-            }}
-            onSwiped={onSwiped}
-            progress={progress}
-          />
+        <View style={{ marginTop: s(16) }}>
+          {/* Shrinks evenly on short phones so the buttons and Why you two stay on screen. */}
+          <FitCard reserved={insets.top + s(16) + s(44) + s(16) + s(64) + insets.bottom + s(32)}>
+            <SwipeCard
+              key={pick.profile.uid}
+              profile={pick.profile}
+              isTop
+              photoIndex={photoIndex}
+              onPhotoChange={setPhotoIndex}
+              command={command}
+              onAction={onAction}
+              onLongAction={(a) => {
+                if (a !== 'like') return;
+                if (!canLike(me)) return router.push('/my-profile/edit');
+                setNoteSheet(true);
+              }}
+              onSwiped={onSwiped}
+              progress={progress}
+            />
+          </FitCard>
         </View>
         {pick.reasons.length ? (
           <View

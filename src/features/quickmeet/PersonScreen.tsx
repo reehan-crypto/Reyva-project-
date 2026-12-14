@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
@@ -57,6 +57,8 @@ export function QuickMeetPersonScreen({
   const [photo, setPhoto] = useState(0);
   const [note, setNote] = useState(false);
   const [safety, setSafety] = useState(false);
+  const [bioOpen, setBioOpen] = useState(false);
+  const { height: screenH } = useWindowDimensions();
   const { notesLeft, plan: myPlan, now, settings } = useAllowance(me.uid);
   const { like, pass, sheets, openUpgrade } = useQuickMeetLike(me, back);
 
@@ -76,7 +78,8 @@ export function QuickMeetPersonScreen({
   const plan = fromPlan ?? person.quickMeet.plan;
   const info = PLAN_INFO[person.quickMeet.plan];
   const photos = person.photos.length ? person.photos : [undefined];
-  const h = s(520);
+  // The photo leaves room for the name, bio preview and the three buttons on short phones.
+  const h = Math.min(s(520), screenH * 0.56);
 
   return (
     <ScreenBackground blobs={false}>
@@ -84,7 +87,7 @@ export function QuickMeetPersonScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + s(40) }}
       >
-        <View style={{ height: h + insets.top }}>
+        <View style={{ height: h }}>
           <Image
             source={photoSource(photos[photo])}
             contentFit="cover"
@@ -217,18 +220,35 @@ export function QuickMeetPersonScreen({
           {person.bio || person.languages.length ? (
             <Glass style={{ padding: s(16), gap: s(10) }}>
               {person.bio ? (
-                <KitText
-                  style={{
-                    fontFamily: fonts.regular,
-                    fontSize: s(14),
-                    lineHeight: s(21),
-                    color: colors.white,
-                  }}
-                >
-                  {person.bio}
-                </KitText>
+                // Same as the Home card (bio option A): two lines, then More / Less.
+                <View>
+                  <KitText
+                    numberOfLines={bioOpen ? undefined : 2}
+                    style={{
+                      fontFamily: fonts.regular,
+                      fontSize: s(14),
+                      lineHeight: s(21),
+                      color: colors.white,
+                    }}
+                  >
+                    {person.bio}
+                  </KitText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={bioOpen ? 'Show less of the bio' : 'Read full bio'}
+                    hitSlop={10}
+                    onPress={() => setBioOpen((o) => !o)}
+                    style={{ alignSelf: 'flex-start', marginTop: s(2) }}
+                  >
+                    <KitText
+                      style={{ fontFamily: fonts.semiBold, fontSize: s(13), color: colors.pink }}
+                    >
+                      {bioOpen ? 'Less' : 'More'}
+                    </KitText>
+                  </Pressable>
+                </View>
               ) : null}
-              {person.languages.length ? (
+              {person.languages.length && (bioOpen || !person.bio) ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s(6) }}>
                   {person.languages.map((l) => (
                     <Tag key={l} label={languageName(l)} />

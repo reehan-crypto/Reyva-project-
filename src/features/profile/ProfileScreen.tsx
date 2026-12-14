@@ -37,6 +37,7 @@ import {
 import { fonts, themed, useKitScale } from '@/theme';
 
 import { holdLike, pendingLikes } from './pendingLikes';
+import { FitCard } from './FitCard';
 import { PhotoSheet } from './PhotoSheet';
 import { type SwipeDirection, SwipeCard } from './SwipeCard';
 
@@ -291,7 +292,7 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
         <View
           style={{
             height: s(40),
-            marginBottom: s(12),
+            marginBottom: s(8),
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -305,7 +306,7 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
           />
           <LiveFacesButton me={me} />
         </View>
-        <View style={{ height: s(634) }}>
+        <FitCard reserved={insets.top + s(26) + s(48) + tabHeight + s(12)}>
           {/* The next card waits behind; keys keep each card's own motion when it moves up. */}
           {next && (
             <SwipeCard
@@ -332,7 +333,7 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
             onSwiped={onSwiped}
             progress={progress}
           />
-        </View>
+        </FitCard>
 
         <ProfileDetails profile={profile} viewer={me} onHideReport={() => setSheet(true)} />
       </ScrollView>
