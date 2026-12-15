@@ -17,7 +17,16 @@ const LABELS: Record<ProfileAction, string> = {
 };
 
 /** One of the four round buttons docked at the bottom of the profile card. */
-export function ActionButton({ action, onPress }: { action: ProfileAction; onPress?: () => void }) {
+export function ActionButton({
+  action,
+  onPress,
+  onLongPress,
+}: {
+  action: ProfileAction;
+  onPress?: () => void;
+  /** Hold (Like with a note on the heart). Looks the same; a normal tap still calls onPress. */
+  onLongPress?: () => void;
+}) {
   const colors = useColors();
   const s = useKitScale();
   const size = s(50);
@@ -65,6 +74,8 @@ export function ActionButton({ action, onPress }: { action: ProfileAction; onPre
       accessibilityRole="button"
       accessibilityLabel={LABELS[action]}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={({ pressed }) => ({ width: size, height: size, opacity: pressed ? 0.85 : 1 })}
     >
       {content}
@@ -73,7 +84,14 @@ export function ActionButton({ action, onPress }: { action: ProfileAction; onPre
 }
 
 /** The frosted tray that holds pass / chat / star / like on the profile card. */
-export function ActionTray({ onAction }: { onAction?: (action: ProfileAction) => void }) {
+export function ActionTray({
+  onAction,
+  onLongAction,
+}: {
+  onAction?: (action: ProfileAction) => void;
+  /** Hold on a button (the heart opens Like with a note). */
+  onLongAction?: (action: ProfileAction) => void;
+}) {
   const s = useKitScale();
   return (
     <View
@@ -102,7 +120,12 @@ export function ActionTray({ onAction }: { onAction?: (action: ProfileAction) =>
         }}
       >
         {(['pass', 'chat', 'star', 'like'] as const).map((a) => (
-          <ActionButton key={a} action={a} onPress={() => onAction?.(a)} />
+          <ActionButton
+            key={a}
+            action={a}
+            onPress={() => onAction?.(a)}
+            onLongPress={onLongAction ? () => onLongAction(a) : undefined}
+          />
         ))}
       </View>
     </View>

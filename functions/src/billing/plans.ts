@@ -9,7 +9,7 @@ export type GatewayId = 'bml' | 'mib' | 'test' | 'transfer';
 export type Source = 'app_store' | 'google_play' | 'bml' | 'mib' | 'test' | 'transfer';
 
 /** Daily limits. swipesPerDay -1 means unlimited. Matches and chats are never limited. */
-export type DailyLimits = { swipesPerDay: number; superLikesPerDay: number };
+export type DailyLimits = { swipesPerDay: number; superLikesPerDay: number; notesPerDay: number };
 
 export type BillingConfig = {
   prices: Record<PaidPlan, Record<Currency, number>>;
@@ -42,10 +42,10 @@ export const DEFAULT_CONFIG: BillingConfig = {
     professional: { MVR: 500, USD: 32.99 },
   },
   limits: {
-    free: { swipesPerDay: 30, superLikesPerDay: 1 },
-    standard: { swipesPerDay: -1, superLikesPerDay: 3 },
-    advanced: { swipesPerDay: -1, superLikesPerDay: 5 },
-    professional: { swipesPerDay: -1, superLikesPerDay: 10 },
+    free: { swipesPerDay: 30, superLikesPerDay: 1, notesPerDay: 0 },
+    standard: { swipesPerDay: -1, superLikesPerDay: 3, notesPerDay: 1 },
+    advanced: { swipesPerDay: -1, superLikesPerDay: 5, notesPerDay: 3 },
+    professional: { swipesPerDay: -1, superLikesPerDay: 10, notesPerDay: 5 },
   },
   gateways: { bml: { enabled: false, sandbox: true }, mib: { enabled: false } },
   bankTransfer: { enabled: false, bank: '', accountName: '', accountMVR: '', accountUSD: '' },
@@ -59,11 +59,14 @@ export const DEFAULT_CONFIG: BillingConfig = {
 };
 
 /** Features that come with a plan (fixed; the daily numbers are in the config). */
-export const FEATURES: Record<Plan, { rewind: boolean; likesYou: boolean; priority: boolean }> = {
-  free: { rewind: false, likesYou: false, priority: false },
-  standard: { rewind: true, likesYou: false, priority: false },
-  advanced: { rewind: true, likesYou: true, priority: false },
-  professional: { rewind: true, likesYou: true, priority: true },
+export const FEATURES: Record<
+  Plan,
+  { rewind: boolean; likesYou: boolean; priority: boolean; boostsPerWeek: number }
+> = {
+  free: { rewind: false, likesYou: false, priority: false, boostsPerWeek: 0 },
+  standard: { rewind: true, likesYou: false, priority: false, boostsPerWeek: 0 },
+  advanced: { rewind: true, likesYou: true, priority: false, boostsPerWeek: 0 },
+  professional: { rewind: true, likesYou: true, priority: true, boostsPerWeek: 1 },
 };
 
 const ORDER: Plan[] = ['free', 'standard', 'advanced', 'professional'];

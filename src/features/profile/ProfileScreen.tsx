@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
@@ -20,6 +21,8 @@ import { LimitSheet, UpgradeSheet, useAllowance, useStorePrices } from '@/featur
 import { formatPrice, planWith, untilMidnight } from '@/features/billing/plans';
 import type { PaidPlanId } from '@/features/billing';
 import { SafetySheet } from '@/features/chat/SafetySheet';
+import { NoteSheet } from '@/features/foryou/NoteSheet';
+import { LiveFacesButton } from '@/features/quickmeet/LiveFacesButton';
 import { askOnce } from '@/features/notifications/PushRegistration';
 import {
   backend,
@@ -34,8 +37,11 @@ import {
 import { fonts, themed, useKitScale } from '@/theme';
 
 import { holdLike, pendingLikes } from './pendingLikes';
+import { FitCard } from './FitCard';
 import { PhotoSheet } from './PhotoSheet';
 import { type SwipeDirection, SwipeCard } from './SwipeCard';
+
+const LOGO_RATIO = 278 / 900;
 
 /** The "Add a photo" sheet shows on the first photo-less Like of each app session. */
 let photoSheetShown = false;
@@ -82,7 +88,10 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
   const [limitSheet, setLimitSheet] = useState<'swipes' | 'stars' | null>(null);
   const router = useRouter();
   // Daily limits of the person's plan (the server rules enforce them; this keeps Home honest).
-  const { swipesLeft, starsLeft, plan: myPlan, now, settings } = useAllowance(me.uid);
+  const { swipesLeft, starsLeft, notesLeft, plan: myPlan, now, settings } = useAllowance(me.uid);
+  // Like with a note: hold the ♥ (the card looks the same; a tap still just likes).
+  const [noteSheet, setNoteSheet] = useState(false);
+  const note = useRef<string | undefined>(undefined);
   const storePrices = useStorePrices(settings);
   const outOfSwipes = swipesLeft === 0;
   const priceOf = (id: PaidPlanId) =>
@@ -151,10 +160,12 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
       }
     } else {
       // Saved in the background; a like back turns into a match on the server.
-      backend.swipe(me.uid, profile.uid, action).catch(() => undefined);
+      const extras = action === 'like' && note.current ? { note: note.current } : undefined;
+      backend.swipe(me.uid, profile.uid, action, extras).catch(() => undefined);
       // That was today's last one: say so right away.
       if (swipesLeft === 1) setLimitSheet('swipes');
     }
+    note.current = undefined;
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
@@ -183,6 +194,14 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
     if (direction && outOfSwipes) return setLimitSheet('swipes');
     if (action === 'star' && starsLeft === 0) return setLimitSheet('stars');
     if (direction) setCommand((c) => ({ direction, n: (c?.n ?? 0) + 1 }));
+  };
+
+  /** Hold ♥: the note sheet (no photo yet: the photo sheet, as for a normal like). */
+  const onLongAction = (action: ProfileAction) => {
+    if (action !== 'like') return;
+    if (outOfSwipes) return setLimitSheet('swipes');
+    if (!canLike(me)) return setPhotoSheet(true);
+    setNoteSheet(true);
   };
 
   const tabHeight = s(73) + insets.bottom;
@@ -269,7 +288,25 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
           paddingHorizontal: s(20),
         }}
       >
-        <View style={{ height: s(634) }}>
+        {/* Logo and the Live faces button (the only addition to the approved Home). */}
+        <View
+          style={{
+            height: s(40),
+            marginBottom: s(8),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Image
+            source={require('../../../assets/brand/reyva-logo.png')}
+            accessibilityLabel="Reyva"
+            contentFit="contain"
+            style={{ height: s(24), width: s(24) / LOGO_RATIO }}
+          />
+          <LiveFacesButton me={me} />
+        </View>
+        <FitCard reserved={insets.top + s(26) + s(48) + tabHeight + s(12)}>
           {/* The next card waits behind; keys keep each card's own motion when it moves up. */}
           {next && (
             <SwipeCard
@@ -292,10 +329,11 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
             swipeable={!outOfSwipes}
             command={command}
             onAction={onAction}
+            onLongAction={onLongAction}
             onSwiped={onSwiped}
             progress={progress}
           />
-        </View>
+        </FitCard>
 
         <ProfileDetails profile={profile} viewer={me} onHideReport={() => setSheet(true)} />
       </ScrollView>
@@ -332,6 +370,23 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
           setLimitSheet(null);
           if (kind === 'swipes') onTab?.('chat');
         }}
+      />
+      <NoteSheet
+        person={profile}
+        visible={noteSheet}
+        notesLeft={notesLeft}
+        perDay={settings.limits[myPlan].notesPerDay ?? 0}
+        now={now}
+        onSend={(text) => {
+          note.current = text;
+          setNoteSheet(false);
+          setCommand((c) => ({ direction: 'right', n: (c?.n ?? 0) + 1 }));
+        }}
+        onUpgrade={() => {
+          setNoteSheet(false);
+          setTimeout(() => setUpgrade(true), 350);
+        }}
+        onClose={() => setNoteSheet(false)}
       />
       <PhotoSheet
         visible={photoSheet}

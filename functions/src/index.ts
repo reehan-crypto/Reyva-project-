@@ -29,7 +29,10 @@ export {
   verifyStorePurchase,
 } from './billing';
 export { likesYouTeaser } from './billing/teaser';
-import { matchNote, messageNote, notify } from './push';
+export { boostStatus, likesYou, quickMeetPeople, startBoost } from './features';
+import { clearEndedBoosts, planOf } from './features';
+import { FEATURES } from './billing/plans';
+import { matchNote, messageNote, notify, quickMeetLikeNote } from './push';
 import { decided, expireOldRequests } from './verify';
 
 initializeApp();
@@ -48,7 +51,12 @@ export const onSwipe = onDocumentWritten('swipes/{swipeId}', async (event) => {
   const { from, to } = swipe as { from: string; to: string };
   const back = await db.doc(`swipes/${to}_${from}`).get();
   const action = back.data()?.action;
-  if (action !== 'like' && action !== 'star') return;
+  if (action !== 'like' && action !== 'star') {
+    // A new like from Quick Meet: the other person hears about it (once, not on edits).
+    if (swipe.quickMeet && !event.data?.before?.exists)
+      await quickMeetLike(from, to, swipe.quickMeet);
+    return;
+  }
 
   const [blockedA, blockedB] = await Promise.all([
     db.doc(`blocks/${from}_${to}`).get(),
@@ -59,14 +67,33 @@ export const onSwipe = onDocumentWritten('swipes/{swipeId}', async (event) => {
   const ref = db.doc(`matches/${matchId(from, to)}`);
   await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return;
+    // A match that started in Quick Meet keeps the plan (the chat shows it with safety tips).
+    const plan = swipe.quickMeet ?? back.data()?.quickMeet;
     tx.create(ref, {
       users: [from, to].sort(),
       createdAt: FieldValue.serverTimestamp(),
       lastMessage: null,
       unread: { [from]: 0, [to]: 0 },
       seen: {},
+      ...(typeof plan === 'string' ? { quickMeet: plan } : {}),
     });
   });
+});
+
+async function quickMeetLike(from: string, to: string, plan: string) {
+  const [blockA, blockB, target] = await Promise.all([
+    db.doc(`blocks/${from}_${to}`).get(),
+    db.doc(`blocks/${to}_${from}`).get(),
+    planOf(to),
+  ]);
+  if (blockA.exists || blockB.exists) return;
+  const name = FEATURES[target].likesYou ? await nameOf(from) : null;
+  await notify(to, 'matches', () => quickMeetLikeNote(plan, name));
+}
+
+/** Once a day: finished Boosts are taken off profiles (the deck already ignores them). */
+export const clearBoosts = onSchedule('every 24 hours', async () => {
+  await clearEndedBoosts();
 });
 
 /** A block hides both people from each other and ends their match (and its chat). */
@@ -169,6 +196,7 @@ export const onUserDeleted = authV1.user().onDelete(async (user) => {
     .catch(() => undefined);
   await db.doc(`verifications/${uid}`).delete();
   await db.doc(`usage/${uid}`).delete();
+  await db.doc(`boosts/${uid}`).delete();
   await getStorage()
     .bucket()
     .deleteFiles({ prefix: `verification/${uid}/` })

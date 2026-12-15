@@ -8,9 +8,15 @@ export type Limits = {
   /** Likes + passes a day, or null for unlimited. */
   swipesPerDay: number | null;
   superLikesPerDay: number;
+  /** Likes with a note a day (0 = none on this plan). */
+  notesPerDay: number;
   rewind: boolean;
   likesYou: boolean;
   priority: boolean;
+  /** Boosts a week (30 minutes at the front of decks nearby). */
+  boostsPerWeek: number;
+  /** Daily Picks on top of the 5 everyone gets. */
+  extraPicks: number;
 };
 
 export type Plan = { id: PlanId; name: string; tagline: string; perks: string[]; limits: Limits };
@@ -74,7 +80,11 @@ export type GatewayInfo = {
 };
 
 /** Daily numbers of a plan, set by the team in config/billing. null = unlimited swipes. */
-export type DailyLimits = { swipesPerDay: number | null; superLikesPerDay: number };
+export type DailyLimits = {
+  swipesPerDay: number | null;
+  superLikesPerDay: number;
+  notesPerDay: number;
+};
 
 /** What the team set on the server: prices, daily limits, store product ids. */
 export type BillingSettings = {
@@ -86,4 +96,4 @@ export type BillingSettings = {
 };
 
 /** Today's swipes (day like 20261213, Maldives time). */
-export type Usage = { day: number; swipes: number; stars: number };
+export type Usage = { day: number; swipes: number; stars: number; notes?: number };

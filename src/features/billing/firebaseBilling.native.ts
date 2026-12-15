@@ -28,7 +28,7 @@ function toSettings(d: Record<string, unknown> | undefined): BillingSettings {
   if (!d) return DEFAULT_SETTINGS;
   const limits = (d.limits ?? {}) as Record<
     string,
-    { swipesPerDay: number; superLikesPerDay: number }
+    { swipesPerDay: number; superLikesPerDay: number; notesPerDay?: number }
   >;
   const stores = (d.stores ?? {}) as Record<string, { enabled?: boolean }>;
   return {
@@ -40,6 +40,7 @@ function toSettings(d: Record<string, unknown> | undefined): BillingSettings {
           ? {
               swipesPerDay: l.swipesPerDay < 0 ? null : l.swipesPerDay,
               superLikesPerDay: l.superLikesPerDay,
+              notesPerDay: l.notesPerDay ?? DEFAULT_SETTINGS.limits[id].notesPerDay,
             }
           : DEFAULT_SETTINGS.limits[id];
         return [id, v];

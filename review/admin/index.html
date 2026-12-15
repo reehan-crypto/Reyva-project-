@@ -955,10 +955,10 @@
           professional: { MVR: 500, USD: 32.99 },
         },
         limits: {
-          free: { swipesPerDay: 30, superLikesPerDay: 1 },
-          standard: { swipesPerDay: -1, superLikesPerDay: 3 },
-          advanced: { swipesPerDay: -1, superLikesPerDay: 5 },
-          professional: { swipesPerDay: -1, superLikesPerDay: 10 },
+          free: { swipesPerDay: 30, superLikesPerDay: 1, notesPerDay: 0 },
+          standard: { swipesPerDay: -1, superLikesPerDay: 3, notesPerDay: 1 },
+          advanced: { swipesPerDay: -1, superLikesPerDay: 5, notesPerDay: 3 },
+          professional: { swipesPerDay: -1, superLikesPerDay: 10, notesPerDay: 5 },
         },
         gateways: { bml: { enabled: false, sandbox: true }, mib: { enabled: false } },
         stores: { appStore: { enabled: false }, googlePlay: { enabled: false } },
@@ -1011,6 +1011,7 @@
             unlimited: check(l.swipesPerDay < 0),
             swipes: num(l.swipesPerDay < 0 ? 30 : l.swipesPerDay, '1'),
             stars: num(l.superLikesPerDay, '1'),
+            notes: num(l.notesPerDay ?? 0, '1'),
           };
           return el(
             'div',
@@ -1018,6 +1019,8 @@
             el('div', { style: 'align-self:center;font-weight:600' }, name),
             field('Swipes a day', limits[id].swipes),
             field('Super Likes a day', limits[id].stars),
+            el('div'),
+            field('Notes a day', limits[id].notes),
             el('label', { style: 'grid-column:2' }, limits[id].unlimited, ' Unlimited swipes'),
           );
         });
@@ -1099,7 +1102,8 @@
             const l = limits[id];
             const swipes = Math.floor(Number(l.swipes.value));
             const stars = Math.floor(Number(l.stars.value));
-            if (!(swipes >= 0) || !(stars >= 0)) {
+            const notes = Math.floor(Number(l.notes.value));
+            if (!(swipes >= 0) || !(stars >= 0) || !(notes >= 0)) {
               msg.className = 'error';
               msg.textContent = 'Daily limits need to be whole numbers, 0 or more.';
               return;
@@ -1107,6 +1111,7 @@
             out.limits[id] = {
               swipesPerDay: l.unlimited.checked ? -1 : swipes,
               superLikesPerDay: stars,
+              notesPerDay: notes,
             };
           }
           const notifyEmails = emails.value

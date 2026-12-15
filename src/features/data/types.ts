@@ -42,6 +42,22 @@ export type UserProfile = {
   verified?: boolean;
   /** Professional plan: shown earlier on Home. Set by the server only. */
   priority?: boolean;
+  /** Boost: at the front of decks nearby until then (ms). Set by the server only. */
+  boostUntil?: number;
+  /** Quick Meet plan, or null when not in Quick Meet. Ends by itself at `until`. */
+  quickMeet?: QuickMeet | null;
+};
+
+/** Quick Meet (Reehan, 2026-12-14): an extra way to find people up for the same plan soon. */
+export type QuickMeetPlan = 'quick' | 'casual' | 'coffee' | 'dinner';
+export type QuickMeetWhen = 'today' | 'tonight' | 'weekend';
+export type QuickMeet = {
+  plan: QuickMeetPlan;
+  when: QuickMeetWhen;
+  /** When it ends by itself (ms). */
+  until: number;
+  /** Only people with the verified tick see you in Quick Meet. */
+  verifiedOnly: boolean;
 };
 
 export type IdType = 'passport' | 'national-id' | 'driving-licence';
@@ -60,7 +76,11 @@ export type Verification = {
 export type SwipeAction = 'like' | 'pass' | 'star';
 
 /** `swipes/{from}_{to}`; private to `from`. */
-export type Swipe = { from: string; to: string; action: SwipeAction };
+export type Swipe = { from: string; to: string; action: SwipeAction } & SwipeExtras;
+
+/** Optional parts of a like: a short note (paid plans) and the Quick Meet plan it came from. */
+export type SwipeExtras = { note?: string; quickMeet?: QuickMeetPlan };
+export const MAX_NOTE_LENGTH = 140;
 
 /** The newest message of a chat, kept on the match for the Chat list. */
 export type LastMessage = { from: string; text: string; at: number };
@@ -79,6 +99,8 @@ export type Match = {
   unread: Record<string, number>;
   /** When each person last opened the chat (for "Seen"). */
   seen: Record<string, number>;
+  /** The Quick Meet plan the like came from (chat shows it with safety tips). */
+  quickMeet?: QuickMeetPlan;
 };
 
 /** `matches/{id}/messages/{messageId}`: only the two matched people read and write. */
@@ -86,6 +108,22 @@ export type ChatMessage = { id: string; from: string; text: string; at: number }
 
 /** A profile ready for the card: the person plus how far away they are. */
 export type DeckProfile = UserProfile & { distanceKm: number | null; sharesLanguage: boolean };
+
+/** Someone in Quick Meet. `likesYou` is only told to plans that see who likes them. */
+export type QuickMeetPerson = DeckProfile & { quickMeet: QuickMeet; likesYou?: boolean };
+
+/**
+ * Likes you: people who liked this person and haven't been answered. Plans with See who likes
+ * you get the people; others get the count, blurred faces and any notes (notes are for everyone).
+ */
+export type LikesYou = {
+  count: number;
+  full: boolean;
+  people: { profile?: UserProfile; face?: PhotoSource; note?: string }[];
+};
+
+/** Boost (Professional): until when it runs, how many are left this week, who swiped meanwhile. */
+export type BoostStatus = { until: number; left: number; seen: number };
 
 export const MIN_AGE = 18;
 export const MAX_MESSAGE_LENGTH = 1000;

@@ -14,5 +14,7 @@ export type { Backend, ReportReason } from './backend';
 export * from './languages';
 export * from './matching';
 export * from './nationalities';
+export * from './picks';
+export * from './quickMeet';
 export * from './types';
 export { ProfileProvider, useProfile } from './ProfileProvider';

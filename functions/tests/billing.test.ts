@@ -255,7 +255,10 @@ describe('daily limits', () => {
         .set(subscription('advanced', { status: 'expired', accessUntil: at(Date.now() - DAY) }));
       await f.doc('config/billing').set({
         ...DEFAULT_CONFIG,
-        limits: { ...DEFAULT_CONFIG.limits, free: { swipesPerDay: 2, superLikesPerDay: 0 } },
+        limits: {
+          ...DEFAULT_CONFIG.limits,
+          free: { swipesPerDay: 2, superLikesPerDay: 0, notesPerDay: 0 },
+        },
       });
     });
     await assertFails(swipe('old', 'a', 'star'));
@@ -441,15 +444,13 @@ describe('website checkout (test gateway)', () => {
     const { endFinishedMonths } = await import('../src/billing');
     const past = Date.now() - DAY;
     await asServer(async (f) => {
-      await f
-        .doc('subscriptions/c1')
-        .set(
-          subscription('standard', {
-            status: 'canceling',
-            periodEnd: at(past),
-            accessUntil: at(past),
-          }),
-        );
+      await f.doc('subscriptions/c1').set(
+        subscription('standard', {
+          status: 'canceling',
+          periodEnd: at(past),
+          accessUntil: at(past),
+        }),
+      );
       await f
         .doc('subscriptions/c2')
         .set(subscription('standard', { periodEnd: at(past), accessUntil: at(past) }));
@@ -480,10 +481,18 @@ describe('bank transfer with a payment slip (website)', () => {
 
   it('is off until switched on, then shows the bank details and a reference', async () => {
     const me = await account();
-    const off = await call('startCheckout', me.token, { plan: 'standard', currency: 'MVR', gateway: 'transfer' });
+    const off = await call('startCheckout', me.token, {
+      plan: 'standard',
+      currency: 'MVR',
+      gateway: 'transfer',
+    });
     assert.equal(off.error, 'FAILED_PRECONDITION');
     await asServer((f) => f.doc('config/billing').set({ ...DEFAULT_CONFIG, bankTransfer: BANK }));
-    const on = await call('startCheckout', me.token, { plan: 'standard', currency: 'USD', gateway: 'transfer' });
+    const on = await call('startCheckout', me.token, {
+      plan: 'standard',
+      currency: 'USD',
+      gateway: 'transfer',
+    });
     const t = on.transfer as Record<string, string>;
     assert.equal(t.account, '7730000000002');
     assert.match(t.reference, /^RV-[A-Z0-9]{8}$/);
@@ -497,14 +506,30 @@ describe('bank transfer with a payment slip (website)', () => {
     });
     const me = await account();
     const other = await account();
-    const o = await call('startCheckout', me.token, { plan: 'advanced', currency: 'MVR', gateway: 'transfer' });
+    const o = await call('startCheckout', me.token, {
+      plan: 'advanced',
+      currency: 'MVR',
+      gateway: 'transfer',
+    });
     const path = `slips/${me.uid}/${o.orderId}/slip.pdf`;
-    assert.equal((await call('submitSlip', me.token, { orderId: o.orderId, path })).error, 'INVALID_ARGUMENT');
+    assert.equal(
+      (await call('submitSlip', me.token, { orderId: o.orderId, path })).error,
+      'INVALID_ARGUMENT',
+    );
     await assertFails(upload(other.uid, path));
-    await assertFails(upload(me.uid, `slips/${me.uid}/${o.orderId}/x.exe`, 'application/octet-stream'));
+    await assertFails(
+      upload(me.uid, `slips/${me.uid}/${o.orderId}/x.exe`, 'application/octet-stream'),
+    );
     await assertSucceeds(upload(me.uid, path));
-    assert.equal((await call('submitSlip', other.token, { orderId: o.orderId, path })).error, 'INVALID_ARGUMENT');
-    const sent = await call('submitSlip', me.token, { orderId: o.orderId, path, note: 'Paid from BML app' });
+    assert.equal(
+      (await call('submitSlip', other.token, { orderId: o.orderId, path })).error,
+      'INVALID_ARGUMENT',
+    );
+    const sent = await call('submitSlip', me.token, {
+      orderId: o.orderId,
+      path,
+      note: 'Paid from BML app',
+    });
     assert.equal(sent.status, 'review');
     assert.equal((await read(`subscriptions/${me.uid}/payments/${o.orderId}`))?.status, 'pending');
     let mail: Record<string, unknown> | undefined;
@@ -513,31 +538,68 @@ describe('bank transfer with a payment slip (website)', () => {
     });
     assert.deepEqual(mail?.to, ['team@reyva.test']);
     assert.match(String((mail?.message as { subject: string }).subject), /RV-/);
-    assert.equal((await call('submitSlip', me.token, { orderId: o.orderId, path })).error, 'FAILED_PRECONDITION');
+    assert.equal(
+      (await call('submitSlip', me.token, { orderId: o.orderId, path })).error,
+      'FAILED_PRECONDITION',
+    );
     // Only admins review; the member can't approve their own slip.
-    assert.equal((await call('reviewSlip', me.token, { orderId: o.orderId, approve: true })).error, 'PERMISSION_DENIED');
+    assert.equal(
+      (await call('reviewSlip', me.token, { orderId: o.orderId, approve: true })).error,
+      'PERMISSION_DENIED',
+    );
     const admin = await account({ admin: true });
-    assert.deepEqual(await call('reviewSlip', admin.token, { orderId: o.orderId, approve: true }), { status: 'paid' });
+    assert.deepEqual(await call('reviewSlip', admin.token, { orderId: o.orderId, approve: true }), {
+      status: 'paid',
+    });
     const sub = (await read(`subscriptions/${me.uid}`))!;
     assert.equal(sub.plan, 'advanced');
     assert.equal(sub.source, 'transfer');
     assert.equal((await read(`subscriptions/${me.uid}/payments/${o.orderId}`))?.status, 'paid');
-    assert.equal((await call('reviewSlip', admin.token, { orderId: o.orderId, approve: true })).error, 'FAILED_PRECONDITION');
+    assert.equal(
+      (await call('reviewSlip', admin.token, { orderId: o.orderId, approve: true })).error,
+      'FAILED_PRECONDITION',
+    );
     // The admin can see the slip; another member can't.
-    await assertSucceeds(env.authenticatedContext('ada', { admin: true }).storage('gs://demo-reyva.appspot.com').ref(path).getMetadata());
-    await assertFails(env.authenticatedContext(other.uid).storage('gs://demo-reyva.appspot.com').ref(path).getMetadata());
+    await assertSucceeds(
+      env
+        .authenticatedContext('ada', { admin: true })
+        .storage('gs://demo-reyva.appspot.com')
+        .ref(path)
+        .getMetadata(),
+    );
+    await assertFails(
+      env
+        .authenticatedContext(other.uid)
+        .storage('gs://demo-reyva.appspot.com')
+        .ref(path)
+        .getMetadata(),
+    );
   });
 
   it('a rejection needs a reason and leaves the member on their plan', async () => {
     await asServer((f) => f.doc('config/billing').set({ ...DEFAULT_CONFIG, bankTransfer: BANK }));
     const me = await account();
-    const o = await call('startCheckout', me.token, { plan: 'standard', currency: 'MVR', gateway: 'transfer' });
+    const o = await call('startCheckout', me.token, {
+      plan: 'standard',
+      currency: 'MVR',
+      gateway: 'transfer',
+    });
     const path = `slips/${me.uid}/${o.orderId}/slip.jpg`;
     await upload(me.uid, path, 'image/jpeg');
     await call('submitSlip', me.token, { orderId: o.orderId, path });
     const admin = await account({ admin: true });
-    assert.equal((await call('reviewSlip', admin.token, { orderId: o.orderId, approve: false })).error, 'INVALID_ARGUMENT');
-    assert.deepEqual(await call('reviewSlip', admin.token, { orderId: o.orderId, approve: false, reason: 'Amount does not match' }), { status: 'failed' });
+    assert.equal(
+      (await call('reviewSlip', admin.token, { orderId: o.orderId, approve: false })).error,
+      'INVALID_ARGUMENT',
+    );
+    assert.deepEqual(
+      await call('reviewSlip', admin.token, {
+        orderId: o.orderId,
+        approve: false,
+        reason: 'Amount does not match',
+      }),
+      { status: 'failed' },
+    );
     assert.equal(await read(`subscriptions/${me.uid}`).then((d) => d?.plan), undefined);
     const pay = await read(`subscriptions/${me.uid}/payments/${o.orderId}`);
     assert.equal(pay?.status, 'failed');
@@ -546,8 +608,16 @@ describe('bank transfer with a payment slip (website)', () => {
 
   it('who-gets-the-emails stays private to admins', async () => {
     await assertFails(db('ann').doc('config/billingPrivate').get());
-    await assertFails(db('ann').doc('config/billingPrivate').set({ notifyEmails: ['me@x.com'] }));
-    await assertSucceeds(db('ada', { admin: true }).doc('config/billingPrivate').set({ notifyEmails: ['team@reyva.test'] }));
+    await assertFails(
+      db('ann')
+        .doc('config/billingPrivate')
+        .set({ notifyEmails: ['me@x.com'] }),
+    );
+    await assertSucceeds(
+      db('ada', { admin: true })
+        .doc('config/billingPrivate')
+        .set({ notifyEmails: ['team@reyva.test'] }),
+    );
   });
 });
 
@@ -572,7 +642,11 @@ describe('who likes you, blurred (top of the upgrade sheet)', () => {
       await f.doc(`users/${a.uid}`).set({ photos: [url] });
       // b points at someone else's file: ignored, never fetched.
       await f.doc(`users/${b.uid}`).set({ photos: [url] });
-      for (const [who, action] of [[a, 'like'], [b, 'star'], [c, 'like']] as const)
+      for (const [who, action] of [
+        [a, 'like'],
+        [b, 'star'],
+        [c, 'like'],
+      ] as const)
         await f.doc(`swipes/${who.uid}_${me.uid}`).set({ from: who.uid, to: me.uid, action });
       // Already answered c: not counted.
       await f.doc(`swipes/${me.uid}_${c.uid}`).set({ from: me.uid, to: c.uid, action: 'pass' });

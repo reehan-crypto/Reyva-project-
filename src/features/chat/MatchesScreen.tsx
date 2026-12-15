@@ -9,8 +9,12 @@ import { fonts, gradients, useColors, useKitScale } from '@/theme';
 import { EmptyNote, photoSource, useText, TabScreen } from './parts';
 import { useMatches } from './useMatches';
 import { NameTick } from '@/features/verify/VerifiedTick';
+import { MatchesSections } from '@/features/foryou/MatchesSections';
 
-/** Matches tab: everyone who liked you back. "New" until the first message. */
+/**
+ * Matches tab: Today's picks and Likes you on top, then everyone who liked you back ("New" until
+ * the first message).
+ */
 export function MatchesScreen({ me }: { me: UserProfile }) {
   const t = useText();
   const colors = useColors();
@@ -20,6 +24,7 @@ export function MatchesScreen({ me }: { me: UserProfile }) {
   const people = (items ?? []).filter((i) => i.other);
   return (
     <TabScreen tab="matches" title="Matches">
+      <MatchesSections me={me} />
       <KitText style={[t.sub, { fontSize: s(14), marginTop: s(2) }]}>
         People who liked you back. Tap to open their profile or start a chat.
       </KitText>

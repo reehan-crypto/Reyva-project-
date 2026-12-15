@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
-import { GradientView, KitText } from '@/components/kit';
+import { KitText } from '@/components/kit';
 import { PrimaryButton, TextButton } from '@/features/auth/parts';
 import { Hint, Label, SettingsFrame } from '@/features/setup';
-import { fonts, gradients, useColors, useKitScale } from '@/theme';
+import { fonts, useColors, useKitScale } from '@/theme';
 
 import type { UserProfile } from '@/features/data';
 
+import { GlassCard, Glows, GradientText, Tile } from './glass';
 import { Card, Perk, Pill } from './parts';
 import { formatPrice, longDate, planWith } from './plans';
 import { demoBilling, setDemoBilling } from './demoBilling';
@@ -29,6 +30,20 @@ export const SOURCE_NAMES: Record<PaymentSource, string> = {
   transfer: 'Bank transfer',
   test: 'Test payment',
 };
+
+/** Short names for the "Paid with" tile. */
+const SHORT_SOURCE: Record<PaymentSource, string> = {
+  app_store: 'App Store',
+  google_play: 'Google Play',
+  bml: 'BML',
+  mib: 'MIB',
+  transfer: 'Transfer',
+  test: 'Test',
+};
+const shortDate = (ms: number) =>
+  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const monthYear = (ms: number) =>
+  new Date(ms).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 
 /** My profile → Billing & Subscription: plan, status, next billing date, history. */
 export function BillingScreen({ me }: { me: UserProfile }) {
@@ -70,97 +85,61 @@ export function BillingScreen({ me }: { me: UserProfile }) {
   return (
     <SettingsFrame title="Billing & Subscription">
       <View style={{ marginTop: s(20) }}>
-        {paid ? (
-          <GradientView
-            gradient={gradients.bioCard}
-            style={{ borderRadius: s(22), padding: s(18), gap: s(10) }}
+        <Glows />
+        <GlassCard style={{ gap: s(6) }}>
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
           >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <KitText
-                style={{
-                  fontFamily: fonts.medium,
-                  fontSize: s(13),
-                  color: colors.offWhite,
-                  opacity: 0.85,
-                }}
-              >
-                Your plan
-              </KitText>
-              <Pill
-                tone="onBrand"
-                label={
-                  sub.status === 'canceling'
+            <KitText style={{ fontFamily: fonts.medium, fontSize: s(13), color: colors.muted }}>
+              Your plan
+            </KitText>
+            <Pill
+              tone={paid && sub.status === 'past_due' ? 'warn' : 'muted'}
+              label={
+                !paid
+                  ? 'Free'
+                  : sub.status === 'canceling'
                     ? `Ends ${longDate(sub.periodEnd)}`
                     : sub.status === 'past_due'
                       ? 'Payment failed'
-                      : 'Active'
-                }
-              />
-            </View>
-            <KitText
-              style={{
-                fontFamily: fonts.bold,
-                fontSize: s(28),
-                lineHeight: s(36),
-                color: colors.offWhite,
-              }}
-            >
-              {plan.name}
-            </KitText>
-            <KitText
-              style={{ fontFamily: fonts.semiBold, fontSize: s(16), color: colors.offWhite }}
-            >
-              {`${formatPrice(sub.amount, sub.currency)} / month`}
-            </KitText>
-            <View style={{ height: 1, backgroundColor: '#FFFFFF33', marginVertical: s(4) }} />
-            <Row
-              label={
-                sub.status === 'canceling'
-                  ? 'Plan ends'
-                  : sub.status === 'past_due'
-                    ? 'Payment was due'
-                    : 'Next billing date'
+                      : '● Active'
               }
-              value={longDate(sub.periodEnd)}
             />
-            <Row label="Paid with" value={SOURCE_NAMES[sub.source]} />
-            <Row label="Member since" value={longDate(sub.startedAt)} />
-          </GradientView>
-        ) : (
-          <Card style={{ gap: s(8) }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <KitText style={{ fontFamily: fonts.medium, fontSize: s(13), color: colors.muted }}>
-                Your plan
+          </View>
+          <GradientText text={plan.name} size={s(34)} />
+          {paid ? (
+            <>
+              <KitText style={{ fontFamily: fonts.semiBold, fontSize: s(16), color: colors.white }}>
+                {`${formatPrice(sub.amount, sub.currency)} `}
+                <KitText
+                  style={{ fontFamily: fonts.regular, fontSize: s(13), color: colors.muted }}
+                >
+                  / month
+                </KitText>
               </KitText>
-              <Pill label="Free" />
+              <View style={{ flexDirection: 'row', gap: s(8), marginTop: s(12) }}>
+                <Tile
+                  label={
+                    sub.status === 'canceling'
+                      ? 'Ends'
+                      : sub.status === 'past_due'
+                        ? 'Was due'
+                        : 'Next billing'
+                  }
+                  value={shortDate(sub.periodEnd)}
+                />
+                <Tile label="Paid with" value={SHORT_SOURCE[sub.source]} />
+                <Tile label="Since" value={monthYear(sub.startedAt)} />
+              </View>
+            </>
+          ) : (
+            <View style={{ gap: s(6), marginTop: s(4) }}>
+              {plan.perks.map((p) => (
+                <Perk key={p} text={p} />
+              ))}
             </View>
-            <KitText
-              style={{
-                fontFamily: fonts.bold,
-                fontSize: s(28),
-                lineHeight: s(36),
-                color: colors.white,
-              }}
-            >
-              Free
-            </KitText>
-            {plan.perks.map((p) => (
-              <Perk key={p} text={p} />
-            ))}
-          </Card>
-        )}
+          )}
+        </GlassCard>
       </View>
 
       <View style={{ marginTop: s(20), gap: s(6) }}>
@@ -239,28 +218,6 @@ export function BillingScreen({ me }: { me: UserProfile }) {
         </View>
       ) : null}
     </SettingsFrame>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  const colors = useColors();
-  const s = useKitScale();
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <KitText
-        style={{
-          fontFamily: fonts.regular,
-          fontSize: s(13),
-          color: colors.offWhite,
-          opacity: 0.85,
-        }}
-      >
-        {label}
-      </KitText>
-      <KitText style={{ fontFamily: fonts.semiBold, fontSize: s(13), color: colors.offWhite }}>
-        {value}
-      </KitText>
-    </View>
   );
 }
 

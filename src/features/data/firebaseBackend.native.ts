@@ -17,6 +17,7 @@ import {
   updateDoc,
   where,
 } from '@react-native-firebase/firestore';
+import { getFunctions, httpsCallable } from '@react-native-firebase/functions';
 import { getDownloadURL, getStorage, putFile, ref } from '@react-native-firebase/storage';
 
 import { nextUsage } from '@/features/billing/plans';
@@ -26,11 +27,21 @@ import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/
 import type { Backend } from './backend';
 import { connectEmulatorsIfSet } from './emulator';
 import { buildDeck, gendersFor, isVisible } from './matching';
-import type { ChatMessage, Match, UserProfile, Verification } from './types';
+import type {
+  BoostStatus,
+  ChatMessage,
+  LikesYou,
+  Match,
+  QuickMeetPerson,
+  UserProfile,
+  Verification,
+} from './types';
 
 connectEmulatorsIfSet();
 
 const db = () => getFirestore();
+const call = async <T>(name: string, data: object = {}) =>
+  (await httpsCallable(getFunctions(), name)(data)).data as T;
 /** How many candidates one deck load reads before the matching rules sort them. */
 const CANDIDATES = 300;
 /** Firestore allows at most 30 combinations of `in` and `array-contains-any` values. */
@@ -51,6 +62,9 @@ function toMatch(id: string, data: Record<string, unknown>): Match {
     lastMessage: last ? { from: last.from, text: last.text, at: millis(last.at) } : null,
     unread: (data.unread ?? {}) as Record<string, number>,
     seen: Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, millis(v)])),
+    ...(typeof data.quickMeet === 'string'
+      ? { quickMeet: data.quickMeet as Match['quickMeet'] }
+      : null),
   };
 }
 
@@ -65,8 +79,9 @@ export const firebaseBackend: Backend = {
 
   async saveProfile(profile, birthday) {
     // `visible` (basics done and a photo) is what Home's query asks for; the rules check it.
-    // Merged, so `priority` (Professional plan, set by the server) stays as it is.
-    const { priority: _priority, ...mine } = profile;
+    // Merged, so `priority` and `boostUntil` (set by the server) stay as they are. Quick Meet is
+    // saved on its own (setQuickMeet), so an older copy here never brings an ended plan back.
+    const { priority: _priority, boostUntil: _boost, quickMeet: _qm, ...mine } = profile;
     await setDoc(
       doc(db(), 'users', profile.uid),
       {
@@ -118,16 +133,34 @@ export const firebaseBackend: Backend = {
     );
   },
 
-  async swipe(from, to, action) {
+  async swipe(from, to, action, extras) {
     // The swipe and today's count go together; the rules refuse swipes past the plan's
-    // daily limits (billing, milestone 14).
+    // daily limits (billing, milestone 14), notes included (milestone 15).
     const usage = doc(db(), 'usage', from);
+    const note = action !== 'pass' ? extras?.note?.trim() : undefined;
     await runTransaction(db(), async (tx) => {
       const current = (await tx.get(usage)).data() as Usage | undefined;
-      tx.set(usage, nextUsage(current ?? null, action === 'star', Date.now()));
-      tx.set(doc(db(), 'swipes', `${from}_${to}`), { from, to, action, at: serverTimestamp() });
+      tx.set(usage, nextUsage(current ?? null, action === 'star', Date.now(), !!note));
+      tx.set(doc(db(), 'swipes', `${from}_${to}`), {
+        from,
+        to,
+        action,
+        at: serverTimestamp(),
+        ...(note ? { note } : null),
+        ...(extras?.quickMeet && action !== 'pass' ? { quickMeet: extras.quickMeet } : null),
+      });
     });
   },
+
+  // Who likes you, Quick Meet and Boost run on the server: they need other people's likes,
+  // which the app can't read (functions/src/features.ts).
+  likesYou: () => call<LikesYou>('likesYou'),
+  quickMeet: () => call<QuickMeetPerson[]>('quickMeetPeople'),
+  async setQuickMeet(me, quickMeet) {
+    await setDoc(doc(db(), 'users', me.uid), { quickMeet }, { merge: true });
+  },
+  startBoost: () => call<BoostStatus>('startBoost'),
+  boostStatus: () => call<BoostStatus>('boostStatus'),
 
   onMatches(uid, cb) {
     // Matches, minus people this person hid or blocked (kept in users/{uid}/hidden).

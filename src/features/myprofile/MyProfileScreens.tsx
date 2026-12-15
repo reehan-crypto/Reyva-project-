@@ -26,6 +26,7 @@ import {
 import { appearanceLabel, fonts, gradients, useKitScale, useTheme } from '@/theme';
 
 import { CompleteProfileCard } from './CompleteProfileCard';
+import { BoostCard, BoostRing, useMyBoost } from '@/features/foryou/Boost';
 import { usePlanLabel } from '@/features/billing';
 import { NameTick, VerifyCard } from '@/features/verify';
 import { keepsTick } from '@/features/verify/rules';
@@ -57,6 +58,7 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
   const router = useRouter();
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
+  const boost = useMyBoost(me);
 
   const signOut = async () => {
     await auth.signOut();
@@ -148,23 +150,40 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
           My profile
         </KitText>
         <View style={{ alignItems: 'center', marginTop: s(16) }}>
-          <GradientView
-            gradient={gradients.tagline}
-            style={{ padding: s(2.5), borderRadius: size / 2 + s(3) }}
-          >
-            <Image
-              source={me.photos[0] !== undefined ? photoSource(me.photos[0]) : undefined}
-              accessibilityLabel="Your main photo"
-              style={{
-                width: size,
-                height: size,
-                borderRadius: size / 2,
-                borderWidth: s(2),
-                borderColor: colors.night,
-                backgroundColor: colors.surface,
-              }}
-            />
-          </GradientView>
+          {boost.msLeft > 0 ? (
+            <BoostRing size={size} msLeft={boost.msLeft}>
+              <Image
+                source={me.photos[0] !== undefined ? photoSource(me.photos[0]) : undefined}
+                accessibilityLabel="Your main photo"
+                style={{
+                  width: size,
+                  height: size,
+                  borderRadius: size / 2,
+                  borderWidth: s(2),
+                  borderColor: colors.night,
+                  backgroundColor: colors.surface,
+                }}
+              />
+            </BoostRing>
+          ) : (
+            <GradientView
+              gradient={gradients.tagline}
+              style={{ padding: s(2.5), borderRadius: size / 2 + s(3) }}
+            >
+              <Image
+                source={me.photos[0] !== undefined ? photoSource(me.photos[0]) : undefined}
+                accessibilityLabel="Your main photo"
+                style={{
+                  width: size,
+                  height: size,
+                  borderRadius: size / 2,
+                  borderWidth: s(2),
+                  borderColor: colors.night,
+                  backgroundColor: colors.surface,
+                }}
+              />
+            </GradientView>
+          )}
           <View style={{ marginTop: s(12) }}>
             <NameTick verified={me.verified} size={s(22)} gap={s(8)}>
               <KitText
@@ -193,6 +212,10 @@ export function MyProfileScreen({ me, onTab }: { me: UserProfile; onTab: (tab: T
             />
           </View>
         </View>
+        {/* Boost: Professional only (other plans see it in the plan perks). */}
+        {boost.allowed ? (
+          <BoostCard allowed status={boost.status} msLeft={boost.msLeft} onStart={boost.start} />
+        ) : null}
         <CompleteProfileCard me={me} />
         <VerifyCard me={me} />
         <View

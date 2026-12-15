@@ -26,6 +26,23 @@ export const matchNote = (matchId: string, otherName: string): PushNote => ({
   url: `/match/${matchId}`,
 });
 
+const PLAN_NAMES: Record<string, string> = {
+  quick: 'Quick Meet',
+  casual: 'Casual',
+  coffee: 'Coffee date',
+  dinner: 'Dinner date',
+};
+
+/**
+ * A like from Quick Meet. Plans that see who likes you get the name; others hear that someone
+ * in the plan likes them (Reehan approved, 2026-12-14).
+ */
+export const quickMeetLikeNote = (plan: string, name: string | null): PushNote => ({
+  title: PLAN_NAMES[plan] ?? 'Quick Meet',
+  body: `${name ?? 'Someone'} in ${PLAN_NAMES[plan] ?? 'Quick Meet'} likes you`,
+  url: `/quick-meet/${plan}`,
+});
+
 /** What a new message says: the text only if the reader turned message text on. */
 export function messageNote(matchId: string, from: string, text: string, previews: boolean) {
   const preview = text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH - 1)}…` : text;

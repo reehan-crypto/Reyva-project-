@@ -36,7 +36,7 @@ describe('billing plans', () => {
     ]);
     const limits = {
       ...DEFAULT_SETTINGS.limits,
-      free: { swipesPerDay: 40, superLikesPerDay: 2 },
+      free: { swipesPerDay: 40, superLikesPerDay: 2, notesPerDay: 0 },
     };
     assert.equal(planWith('free', limits).perks[0], '40 swipes a day');
     assert.equal(planWith('free', limits).perks[1], '2 Super Likes a day');
@@ -54,9 +54,13 @@ describe('billing plans', () => {
     const limits = DEFAULT_SETTINGS.limits.free;
     let u = nextUsage(null, false, now);
     u = nextUsage(u, true, now);
-    assert.deepEqual(u, { day: 20261213, swipes: 2, stars: 1 });
-    assert.deepEqual(allowance(u, limits, now), { swipesLeft: 28, starsLeft: 0 });
-    assert.deepEqual(allowance(u, limits, now + DAY), { swipesLeft: 30, starsLeft: 1 });
+    assert.deepEqual(u, { day: 20261213, swipes: 2, stars: 1, notes: 0 });
+    assert.deepEqual(allowance(u, limits, now), { swipesLeft: 28, starsLeft: 0, notesLeft: 0 });
+    assert.deepEqual(allowance(u, limits, now + DAY), {
+      swipesLeft: 30,
+      starsLeft: 1,
+      notesLeft: 0,
+    });
     assert.equal(allowance(u, DEFAULT_SETTINGS.limits.standard, now).swipesLeft, null);
     assert.equal(maldivesDay(Date.UTC(2026, 11, 13, 19, 0)), 20261214);
     assert.equal(untilMidnight(now), '12 h 0 m');

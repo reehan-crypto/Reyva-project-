@@ -1,6 +1,7 @@
 // Sample people for the demo backend (web preview and builds without Firebase). Photos are the
 // kit's own pictures, so one sample person's photos show different people.
-import type { CoarseLocation, UserProfile } from './types';
+import { untilFor } from './quickMeet';
+import type { CoarseLocation, QuickMeetPlan, QuickMeetWhen, UserProfile } from './types';
 
 const kit = {
   tanisha: require('../../../assets/kit/profile-photo-1.jpg'),
@@ -255,3 +256,27 @@ export const DEMO_PEOPLE: UserProfile[] = [
 
 /** People who already liked every demo user, so liking them back makes a match in the preview. */
 export const DEMO_LIKES_YOU = new Set(['aisha', 'sara', 'putri', 'tanisha', 'ibrahim']);
+
+/** Notes some of them sent with their like (Like with a note). */
+export const DEMO_NOTES: Record<string, string> = {
+  ibrahim: 'Your beach photo is amazing. Is that Hulhumalé? I know a quiet café nearby.',
+  aisha: 'Your bio made me laugh. Coffee this week?',
+};
+
+/** Sample people in Quick Meet, so the preview's Quick Meet has people in each plan. */
+const DEMO_QUICK_MEET: [string, QuickMeetPlan, QuickMeetWhen][] = [
+  ['aisha', 'coffee', 'tonight'],
+  ['ibrahim', 'coffee', 'tonight'],
+  ['riya', 'coffee', 'today'],
+  ['mariyam', 'dinner', 'weekend'],
+  ['putri', 'dinner', 'tonight'],
+  ['hawwa', 'quick', 'today'],
+  ['sita', 'quick', 'today'],
+  ['sara', 'casual', 'tonight'],
+  ['nusrat', 'casual', 'weekend'],
+  ['angel', 'casual', 'tonight'],
+];
+for (const [uid, plan, when] of DEMO_QUICK_MEET) {
+  const p = DEMO_PEOPLE.find((x) => x.uid === uid);
+  if (p) p.quickMeet = { plan, when, until: untilFor(when, Date.now()), verifiedOnly: false };
+}

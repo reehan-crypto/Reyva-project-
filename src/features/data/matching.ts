@@ -68,14 +68,17 @@ export function compatible(me: UserProfile, other: UserProfile) {
 }
 
 /**
- * Builds the deck: compatible people not already swiped, blocked or matched; Professional plan
- * profiles first (priority), then people who share a language, nearest first within that; then mixed so one nationality doesn't fill the deck.
+ * Builds the deck: compatible people not already swiped, blocked or matched; people with a Boost
+ * running first, then Professional plan profiles (priority), then people who share a language,
+ * nearest first within that; then mixed so one nationality doesn't fill the deck.
  */
 export function buildDeck(
   me: UserProfile,
   candidates: UserProfile[],
   exclude: ReadonlySet<string> = new Set(),
+  now = Date.now(),
 ): DeckProfile[] {
+  const boosted = (p: UserProfile) => Number((p.boostUntil ?? 0) > now);
   const ranked = candidates
     .filter((c) => !exclude.has(c.uid) && compatible(me, c))
     .map<DeckProfile>((c) => ({
@@ -85,12 +88,15 @@ export function buildDeck(
     }))
     .sort(
       (a, b) =>
+        boosted(b) - boosted(a) ||
         Number(!!b.priority) - Number(!!a.priority) ||
         Number(b.sharesLanguage) - Number(a.sharesLanguage) ||
         (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
         a.uid.localeCompare(b.uid),
     );
-  return mixNationalities(ranked);
+  // Boosted people stay at the very front; the rest is mixed by nationality.
+  const front = ranked.filter((p) => boosted(p));
+  return [...front, ...mixNationalities(ranked.filter((p) => !boosted(p)))];
 }
 
 /**
