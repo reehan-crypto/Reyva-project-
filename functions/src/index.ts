@@ -29,7 +29,14 @@ export {
   verifyStorePurchase,
 } from './billing';
 export { likesYouTeaser } from './billing/teaser';
-export { boostStatus, likesYou, quickMeetPeople, startBoost } from './features';
+export {
+  boostStatus,
+  likesYou,
+  orderDeck,
+  quickMeetPeople,
+  rewindSwipe,
+  startBoost,
+} from './features';
 import { clearEndedBoosts, planOf } from './features';
 import { FEATURES } from './billing/plans';
 import { matchNote, messageNote, notify, quickMeetLikeNote } from './push';

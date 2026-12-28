@@ -39,6 +39,7 @@ import { fonts, themed, useKitScale } from '@/theme';
 import { holdLike, pendingLikes } from './pendingLikes';
 import { FitCard } from './FitCard';
 import { PhotoSheet } from './PhotoSheet';
+import { useRewind } from './Rewind';
 import { type SwipeDirection, SwipeCard } from './SwipeCard';
 
 const LOGO_RATIO = 278 / 900;
@@ -92,6 +93,25 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
   // Like with a note: hold the ♥ (the card looks the same; a tap still just likes).
   const [noteSheet, setNoteSheet] = useState(false);
   const note = useRef<string | undefined>(undefined);
+  // Rewind (A+): hold ✕ brings back the last card; a tip teaches it after the first passes.
+  const [returning, setReturning] = useState<SwipeDirection>();
+  const rw = useRewind({
+    me,
+    plan: myPlan,
+    onPlans: () => setUpgrade(true),
+    restore: (uid, way) => {
+      const at = deck?.findIndex((p) => p.uid === uid) ?? -1;
+      if (at < 0) return false;
+      progress.set(0);
+      setPhotoIndex(0);
+      setCommand(undefined);
+      setReturning(way);
+      setIndex(at);
+      scroll.current?.scrollTo({ y: 0, animated: false });
+      return true;
+    },
+  });
+  const clearRewind = rw.clear;
   const storePrices = useStorePrices(settings);
   const outOfSwipes = swipesLeft === 0;
   const priceOf = (id: PaidPlanId) =>
@@ -137,11 +157,12 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
         // People liked before adding a photo are waiting to be sent: don't show them again.
         const waiting = new Set(held.map((l) => l.to));
         setDeck(d.filter((p) => !waiting.has(p.uid)));
+        clearRewind();
         setIndex(0);
         setPhotoIndex(0);
       })
       .catch(() => setDeck([]));
-  }, [me]);
+  }, [me, clearRewind]);
   useEffect(load, [load]);
 
   const profile = deck?.[index];
@@ -154,6 +175,7 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
     if (action !== 'pass' && !canLike(me)) {
       // No photo yet: the like is kept on the phone and sent once a photo is added.
       holdLike(me.uid, { to: profile.uid, action }).catch(() => undefined);
+      rw.clear();
       if (!photoSheetShown) {
         photoSheetShown = true;
         setPhotoSheet(true);
@@ -161,7 +183,8 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
     } else {
       // Saved in the background; a like back turns into a match on the server.
       const extras = action === 'like' && note.current ? { note: note.current } : undefined;
-      backend.swipe(me.uid, profile.uid, action, extras).catch(() => undefined);
+      const sent = backend.swipe(me.uid, profile.uid, action, extras).catch(() => undefined);
+      rw.record({ uid: profile.uid, name: profile.name, way: direction, sent }, action === 'pass');
       // That was today's last one: say so right away.
       if (swipesLeft === 1) setLimitSheet('swipes');
     }
@@ -169,12 +192,14 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
+    setReturning(undefined);
     setIndex((i) => i + 1);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
 
   /** Hidden, blocked or reported from Hide and Report: move on without saving a swipe. */
   const skip = () => {
+    rw.clear();
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
@@ -198,6 +223,8 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
 
   /** Hold ♥: the note sheet (no photo yet: the photo sheet, as for a normal like). */
   const onLongAction = (action: ProfileAction) => {
+    // Hold ✕: Rewind (Free: the "comes with Standard" sheet).
+    if (action === 'pass') return rw.hold();
     if (action !== 'like') return;
     if (outOfSwipes) return setLimitSheet('swipes');
     if (!canLike(me)) return setPhotoSheet(true);
@@ -331,8 +358,10 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
             onAction={onAction}
             onLongAction={onLongAction}
             onSwiped={onSwiped}
+            returning={returning}
             progress={progress}
           />
+          {rw.overlay}
         </FitCard>
 
         <ProfileDetails profile={profile} viewer={me} onHideReport={() => setSheet(true)} />
@@ -388,6 +417,7 @@ function Home({ me, onTab, setUpgrade }: Props & { setUpgrade: (open: boolean) =
         }}
         onClose={() => setNoteSheet(false)}
       />
+      {rw.sheet}
       <PhotoSheet
         visible={photoSheet}
         onClose={() => setPhotoSheet(false)}

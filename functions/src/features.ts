@@ -233,3 +233,76 @@ export async function clearEndedBoosts(now = Date.now()) {
   const ended = await db().collection('users').where('boostUntil', '<', now).limit(500).get();
   await Promise.all(ended.docs.map((d) => d.ref.update({ boostUntil: FieldValue.delete() })));
 }
+
+/** People who like you come in every this many cards on Home, for the first few of them. */
+export const LIKER_EVERY = 3;
+export const LIKERS_MIXED = 4;
+
+/**
+ * Milestone 16: people who already like you, mixed into Home (Reehan picked "Mixed in"): after
+ * boosted people, one of them in every 3 cards for the first 12. Same as the app's mixLikers.
+ */
+export function mixLikers<T extends { uid: string; boostUntil?: number }>(
+  deck: T[],
+  likers: ReadonlySet<string>,
+  now = Date.now(),
+): T[] {
+  const front = deck.filter((p) => (p.boostUntil ?? 0) > now);
+  const rest = deck.filter((p) => !front.includes(p));
+  const mixed = rest.filter((p) => likers.has(p.uid)).slice(0, LIKERS_MIXED);
+  const others = rest.filter((p) => !mixed.includes(p));
+  const out: T[] = [];
+  while (mixed.length || others.length) {
+    if (mixed.length && out.length % LIKER_EVERY === 0) out.push(mixed.shift()!);
+    else if (others.length) out.push(others.shift()!);
+    else out.push(mixed.shift()!);
+  }
+  return [...front, ...out];
+}
+
+/**
+ * Home's order with likers mixed in. The app sends its deck's uids (already sorted by the
+ * matching rules, boosted first) and gets the same uids back in the new order; it is never
+ * told which of them like this person.
+ */
+export const orderDeck = onCall(async (req) => {
+  const uid = signedIn(req);
+  const raw = (req.data as { uids?: unknown; boosted?: unknown })?.uids;
+  if (!Array.isArray(raw) || raw.length > 300 || raw.some((u) => typeof u !== 'string'))
+    throw new HttpsError('invalid-argument', 'uids must be up to 300 strings.');
+  const boosted = new Set(
+    Array.isArray(req.data?.boosted) ? (req.data.boosted as unknown[]).map(String) : [],
+  );
+  const likers = new Set((await waitingLikes(uid)).map((l) => l.from));
+  const now = Date.now();
+  const deck = (raw as string[]).map((u) => ({ uid: u, boostUntil: boosted.has(u) ? now + 1 : 0 }));
+  return { uids: mixLikers(deck, likers, now).map((p) => p.uid) };
+});
+
+/**
+ * Rewind (Standard and above): takes back this person's last swipe, so that card comes back on
+ * Home. Only the newest swipe, and not once it made a match. A rewound like goes with its note;
+ * today's counts (Super Likes, notes, swipes) are not given back.
+ */
+export const rewindSwipe = onCall(async (req) => {
+  const uid = signedIn(req);
+  const to = (req.data as { to?: unknown })?.to;
+  if (typeof to !== 'string' || !to) throw new HttpsError('invalid-argument', 'Who to rewind.');
+  if (!FEATURES[await planOf(uid)].rewind)
+    throw new HttpsError('permission-denied', 'Rewind comes with Standard.');
+  const last = await db()
+    .collection('swipes')
+    .where('from', '==', uid)
+    .orderBy('at', 'desc')
+    .limit(1)
+    .get();
+  if (last.empty || last.docs[0].id !== `${uid}_${to}`)
+    throw new HttpsError('failed-precondition', 'Only your last swipe can be rewound.');
+  const matched = await db()
+    .doc(`matches/${[uid, to].sort().join('_')}`)
+    .get();
+  if (matched.exists)
+    throw new HttpsError('failed-precondition', "You matched, so this swipe can't be rewound.");
+  await last.docs[0].ref.delete();
+  return { ok: true };
+});

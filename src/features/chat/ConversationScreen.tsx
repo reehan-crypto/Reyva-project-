@@ -24,10 +24,12 @@ import {
 import { fonts, useColors, useKitScale } from '@/theme';
 
 import { Avatar, useText } from './parts';
+import { planEndedFor } from './PlanEnded';
 import { SafetySheet } from './SafetySheet';
 import { dayMonth, needsSeparator, separatorTime } from './time';
 import { useMatches } from './useMatches';
 import { NameTick } from '@/features/verify/VerifiedTick';
+import { useNow } from '@/features/billing/store';
 
 const moreSvg =
   '<svg width="24" height="24" viewBox="0 0 24 24" fill="#F7F4FF" xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
@@ -90,6 +92,7 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
 
   const other = item?.other;
   const plan = item?.match.quickMeet;
+  const now = useNow();
   const seenAt = item ? item.match.seen[item.otherUid] : undefined;
   const lastMine = [...messages].reverse().find((m) => m.from === me.uid);
   const lastIsMine = messages.at(-1)?.from === me.uid;
@@ -137,7 +140,9 @@ export function ConversationScreen({ me, matchId }: { me: UserProfile; matchId: 
                     color: PLAN_INFO[plan].color,
                   }}
                 >
-                  {`${PLAN_INFO[plan].name} · matched ${dayMonth(item!.match.createdAt)}`}
+                  {planEndedFor(me, plan, now)
+                    ? `${PLAN_INFO[plan].name} · plan ended`
+                    : `${PLAN_INFO[plan].name} · matched ${dayMonth(item!.match.createdAt)}`}
                 </KitText>
               ) : (
                 <KitText style={[t.sub, { fontSize: s(12) }]}>
