@@ -10,6 +10,7 @@ import { untilMidnight } from '@/features/billing/plans';
 import { backend, canLike, type DailyPick, type UserProfile } from '@/features/data';
 import { FitCard } from '@/features/profile/FitCard';
 import { holdLike } from '@/features/profile/pendingLikes';
+import { useRewind } from '@/features/profile/Rewind';
 import { type SwipeDirection, SwipeCard } from '@/features/profile/SwipeCard';
 import { fonts, useColors, useKitScale } from '@/theme';
 
@@ -40,6 +41,24 @@ export function PicksScreen({ me }: { me: UserProfile }) {
   const progress = useSharedValue(0);
   const { swipesLeft, starsLeft, notesLeft, plan, now, settings } = useAllowance(me.uid);
 
+  // Rewind works here too (hold ✕), the same as Home.
+  const [returning, setReturning] = useState<SwipeDirection>();
+  const rw = useRewind({
+    me,
+    plan,
+    onPlans: () => setUpgrade(true),
+    restore: (uid, way) => {
+      const at = list?.findIndex((p) => p.profile.uid === uid) ?? -1;
+      if (at < 0) return false;
+      progress.set(0);
+      setPhotoIndex(0);
+      setCommand(undefined);
+      setReturning(way);
+      setIndex(at);
+      return true;
+    },
+  });
+
   const pick = list?.[index];
   const seen = (total ?? 0) - (list?.length ?? 0);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/matches'));
@@ -50,14 +69,18 @@ export function PicksScreen({ me }: { me: UserProfile }) {
     if (action !== 'pass' && !canLike(me)) {
       // No photo yet: kept on the phone and sent once a photo is added (same as Home).
       holdLike(me.uid, { to: pick.profile.uid, action }).catch(() => undefined);
+      rw.clear();
     } else {
       const extras = action === 'like' && note.current ? { note: note.current } : undefined;
-      backend.swipe(me.uid, pick.profile.uid, action, extras).catch(() => undefined);
+      const sent = backend.swipe(me.uid, pick.profile.uid, action, extras).catch(() => undefined);
+      const who = { uid: pick.profile.uid, name: pick.profile.name, way: direction, sent };
+      rw.record(who, action === 'pass');
     }
     note.current = undefined;
     progress.set(0);
     setPhotoIndex(0);
     setCommand(undefined);
+    setReturning(undefined);
     setIndex((i) => i + 1);
   };
   const go = (direction: SwipeDirection) => setCommand((c) => ({ direction, n: (c?.n ?? 0) + 1 }));
@@ -131,13 +154,16 @@ export function PicksScreen({ me }: { me: UserProfile }) {
               command={command}
               onAction={onAction}
               onLongAction={(a) => {
+                if (a === 'pass') return rw.hold();
                 if (a !== 'like') return;
                 if (!canLike(me)) return router.push('/my-profile/edit');
                 setNoteSheet(true);
               }}
               onSwiped={onSwiped}
+              returning={returning}
               progress={progress}
             />
+            {rw.overlay}
           </FitCard>
         </View>
         {pick.reasons.length ? (
@@ -193,6 +219,7 @@ export function PicksScreen({ me }: { me: UserProfile }) {
         }}
         onClose={() => setNoteSheet(false)}
       />
+      {rw.sheet}
       <UpgradeSheet me={me} visible={upgrade} onClose={() => setUpgrade(false)} />
     </>
   );

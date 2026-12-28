@@ -331,3 +331,62 @@ describe('Likes you, Quick Meet people and Boost (functions)', () => {
     assert.equal(again.until, started.until);
   });
 });
+
+// Milestone 16: likers mixed into Home, and Rewind.
+describe('Home order and Rewind', () => {
+  it('orderDeck mixes people who like you in, one in every 3, and only reorders', async () => {
+    const me = await account();
+    const likers = ['l1', 'l2'];
+    await asServer(async (f) => {
+      await f.doc(`users/${me.uid}`).set(profile(me.uid));
+      for (const l of likers)
+        await f
+          .doc(`swipes/${l}_${me.uid}`)
+          .set({ from: l, to: me.uid, action: 'like', at: at(Date.now()) });
+    });
+    const res = (await call('orderDeck', me.token, {
+      uids: ['a', 'b', 'c', 'l1', 'd', 'l2', 'e'],
+      boosted: ['e'],
+    })) as { uids: string[] };
+    assert.deepEqual(res.uids, ['e', 'l1', 'a', 'b', 'l2', 'c', 'd']);
+    const bad = (await call('orderDeck', me.token, { uids: 'nope' })) as { error?: string };
+    assert.equal(bad.error, 'INVALID_ARGUMENT');
+  });
+
+  it('Rewind: Standard and above, the last swipe only, never after a match', async () => {
+    const std = await account();
+    const free = await account();
+    await asServer(async (f) => {
+      for (const x of [std, free]) await f.doc(`users/${x.uid}`).set(profile(x.uid));
+      await f.doc(`subscriptions/${std.uid}`).set(subscription('standard'));
+      await f
+        .doc(`swipes/${std.uid}_a`)
+        .set({ from: std.uid, to: 'a', action: 'pass', at: at(1000) });
+      await f
+        .doc(`swipes/${std.uid}_b`)
+        .set({ from: std.uid, to: 'b', action: 'like', at: at(2000), note: 'hi' });
+      await f
+        .doc(`swipes/${free.uid}_a`)
+        .set({ from: free.uid, to: 'a', action: 'pass', at: at(1000) });
+    });
+    const onFree = (await call('rewindSwipe', free.token, { to: 'a' })) as { error?: string };
+    assert.equal(onFree.error, 'PERMISSION_DENIED');
+    const older = (await call('rewindSwipe', std.token, { to: 'a' })) as { error?: string };
+    assert.equal(older.error, 'FAILED_PRECONDITION');
+    const ok = (await call('rewindSwipe', std.token, { to: 'b' })) as { ok?: boolean };
+    assert.equal(ok.ok, true);
+    // The like goes with its note.
+    assert.equal(await read(`swipes/${std.uid}_b`), undefined);
+
+    // A swipe that made a match stays.
+    await asServer(async (f) => {
+      await f
+        .doc(`swipes/${std.uid}_c`)
+        .set({ from: std.uid, to: 'c', action: 'like', at: at(3000) });
+      await f.doc(`matches/${[std.uid, 'c'].sort().join('_')}`).set({ users: [std.uid, 'c'] });
+    });
+    const matched = (await call('rewindSwipe', std.token, { to: 'c' })) as { error?: string };
+    assert.equal(matched.error, 'FAILED_PRECONDITION');
+    assert.ok(await read(`swipes/${std.uid}_c`));
+  });
+});

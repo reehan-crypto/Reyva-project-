@@ -99,6 +99,34 @@ export function buildDeck(
   return [...front, ...mixNationalities(ranked.filter((p) => !boosted(p)))];
 }
 
+/** People who like you come in every this many cards on Home… */
+export const LIKER_EVERY = 3;
+/** …for this many of them (the first 12 cards); any others keep their usual place. */
+export const LIKERS_MIXED = 4;
+
+/**
+ * People who already like you, mixed into Home (Reehan picked "Mixed in", 2026-12-28): after any
+ * boosted people, one of them in every 3 cards for the first 12 cards. Nothing on the card shows
+ * it. Everyone else keeps the deck's order.
+ */
+export function mixLikers<T extends { uid: string; boostUntil?: number }>(
+  deck: T[],
+  likers: ReadonlySet<string>,
+  now = Date.now(),
+): T[] {
+  const front = deck.filter((p) => (p.boostUntil ?? 0) > now);
+  const rest = deck.filter((p) => !front.includes(p));
+  const mixed = rest.filter((p) => likers.has(p.uid)).slice(0, LIKERS_MIXED);
+  const others = rest.filter((p) => !mixed.includes(p));
+  const out: T[] = [];
+  while (mixed.length || others.length) {
+    if (mixed.length && out.length % LIKER_EVERY === 0) out.push(mixed.shift()!);
+    else if (others.length) out.push(others.shift()!);
+    else out.push(mixed.shift()!);
+  }
+  return [...front, ...out];
+}
+
 /**
  * Keeps the ranked order, except that after MAX_SAME_NATIONALITY_RUN profiles in a row of one
  * nationality, the best-ranked profile of another nationality is moved up.

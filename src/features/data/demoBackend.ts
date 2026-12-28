@@ -4,7 +4,7 @@ import { DEFAULT_PREFS, type NotificationPrefs } from '@/features/notifications/
 
 import type { Backend } from './backend';
 import { DEMO_LIKES_YOU, DEMO_NOTES, DEMO_PEOPLE } from './demoData';
-import { buildDeck, canLike, matchId } from './matching';
+import { buildDeck, canLike, matchId, mixLikers } from './matching';
 import { quickMeetPeople } from './quickMeet';
 import type {
   BoostStatus,
@@ -129,6 +129,9 @@ function boostOf(uid: string, now = Date.now()): BoostStatus {
   return { until, left: Math.max(0, perWeek - used), seen };
 }
 
+/** Each person's newest swipe (whom it was to), for Rewind. */
+const lastSwipe = new Map<string, string>();
+
 function liked(from: string, to: string) {
   // Some sample people have already liked every demo user.
   if (DEMO_LIKES_YOU.has(from) && to.startsWith('demo')) return true;
@@ -152,13 +155,25 @@ export const demoBackend: Backend = {
   },
   async loadDeck(me) {
     await wait();
-    return buildDeck(me, [...profiles.values()], excluded(me.uid));
+    // Sample people who like every demo user are mixed in (one in every 3 cards).
+    const likers = new Set([...profiles.keys()].filter((uid) => liked(uid, me.uid)));
+    return mixLikers(buildDeck(me, [...profiles.values()], excluded(me.uid)), likers);
+  },
+  async rewind(from, to) {
+    await wait();
+    if (!FEATURES[demoPlan()].rewind) throw new Error('Rewind comes with Standard.');
+    if (lastSwipe.get(from) !== to) throw new Error('Only your last swipe can be rewound.');
+    if (matches.has(matchId(from, to))) throw new Error("You matched, so this can't be rewound.");
+    swipes.delete(`${from}_${to}`);
+    swipeExtras.delete(`${from}_${to}`);
+    lastSwipe.delete(from);
   },
   async swipe(from, to, action, extras) {
     // Same as the Firestore rules: a like needs a photo.
     const me = profiles.get(from);
     if (action !== 'pass' && me && !canLike(me)) throw new Error('Add a photo to like people.');
     swipes.set(`${from}_${to}`, action);
+    lastSwipe.set(from, to);
     const note = action !== 'pass' ? extras?.note?.trim() : undefined;
     swipeExtras.set(`${from}_${to}`, { ...extras, note });
     // Today's count, like usage/{uid} on Firebase (Home checks the plan's daily limits).
@@ -325,5 +340,6 @@ export const demoBackend: Backend = {
   },
   async resetDemo(uid) {
     for (const key of [...swipes.keys()]) if (key.startsWith(`${uid}_`)) swipes.delete(key);
+    lastSwipe.delete(uid);
   },
 };

@@ -43,6 +43,8 @@ type Props = {
   /** Hold on a tray button (the heart: Like with a note). */
   onLongAction?: (action: ProfileAction) => void;
   onSwiped: (direction: SwipeDirection) => void;
+  /** Rewind: the card slides back in from the side it left by. */
+  returning?: SwipeDirection;
   /** 0..1, how far the top card has been dragged towards a swipe; grows the card behind. */
   progress: SharedValue<number>;
 };
@@ -64,6 +66,7 @@ export function SwipeCard({
   onAction,
   onLongAction,
   onSwiped,
+  returning,
   progress,
 }: Props) {
   const styles = useStyles();
@@ -73,8 +76,10 @@ export function SwipeCard({
   const s = useKitScale();
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const tx = useSharedValue(0);
-  const ty = useSharedValue(0);
+  const tx = useSharedValue(
+    returning === 'left' ? -width * 1.5 : returning === 'right' ? width * 1.5 : 0,
+  );
+  const ty = useSharedValue(returning === 'up' ? -height : 0);
   const scale = useSharedValue(isTop ? 1 : 0.94);
   const threshold = width * SWIPE_FRACTION;
 
@@ -82,6 +87,16 @@ export function SwipeCard({
   useEffect(() => {
     if (isTop) scale.set(withTiming(1, { duration: 180 }));
   }, [isTop, scale]);
+
+  // Rewound: slide back to the middle.
+  useEffect(() => {
+    if (!returning) return;
+    const back = reduceMotion ? 1 : 320;
+    tx.set(withTiming(0, { duration: back, easing: Easing.out(Easing.quad) }));
+    ty.set(withTiming(0, { duration: back, easing: Easing.out(Easing.quad) }));
+    // Only on the card's first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const flyOut = (direction: SwipeDirection, velocityX = 0) => {
     'worklet';

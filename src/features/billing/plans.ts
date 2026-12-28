@@ -64,7 +64,7 @@ export function planWith(id: PlanId, limits: Record<PlanId, DailyLimits>): Plan 
       swipes,
       superLikes(l.superLikesPerDay),
       notes(l.notesPerDay),
-      'Rewind your last swipe',
+      'Hold ✕ on Home to rewind',
     ],
     advanced: [
       'Everything in Standard',

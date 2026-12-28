@@ -126,11 +126,29 @@ export const firebaseBackend: Backend = {
     swiped.forEach((d) => exclude.add(d.data().to as string));
     matched.forEach((d) => (d.data().users as string[]).forEach((u) => exclude.add(u)));
     hidden.forEach((d) => exclude.add(d.id));
-    return buildDeck(
+    const deck = buildDeck(
       me,
       people.docs.map((d) => d.data() as UserProfile),
       exclude,
     );
+    // People who like this person are mixed in on the server (milestone 16), which sends the
+    // same people back in the new order without saying who they are. Offline: the usual order.
+    const now = Date.now();
+    try {
+      const { uids } = await call<{ uids: string[] }>('orderDeck', {
+        uids: deck.map((p) => p.uid),
+        boosted: deck.filter((p) => (p.boostUntil ?? 0) > now).map((p) => p.uid),
+      });
+      const byUid = new Map(deck.map((p) => [p.uid, p]));
+      const ordered = uids.flatMap((u) => byUid.get(u) ?? []);
+      return ordered.length === deck.length ? ordered : deck;
+    } catch {
+      return deck;
+    }
+  },
+
+  async rewind(_from, to) {
+    await call('rewindSwipe', { to });
   },
 
   async swipe(from, to, action, extras) {

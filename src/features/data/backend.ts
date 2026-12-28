@@ -40,6 +40,11 @@ export interface Backend {
    * carry a note (counted against the plan's notes a day) and the Quick Meet plan it came from.
    */
   swipe(from: string, to: string, action: SwipeAction, extras?: SwipeExtras): Promise<void>;
+  /**
+   * Rewind (Standard and above): takes back this person's last swipe (to `to`) so the card can
+   * come back. Refused on Free, for anything but the newest swipe, and once it made a match.
+   */
+  rewind(from: string, to: string): Promise<void>;
   /** Likes you: people if the plan sees who likes you, otherwise count, blurred faces, notes. */
   likesYou(me: UserProfile): Promise<LikesYou>;
   /** Everyone in Quick Meet this person can see, people who like them first (server-ordered). */

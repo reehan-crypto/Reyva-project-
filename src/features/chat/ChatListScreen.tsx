@@ -7,9 +7,11 @@ import { Label } from '@/features/setup';
 import { fonts, useColors, useKitScale } from '@/theme';
 
 import { Avatar, EmptyNote, useText, TabScreen } from './parts';
+import { PlanEndedCard, PlanEndedTag, planEndedFor } from './PlanEnded';
 import { listTime } from './time';
 import { splitChats, useMatches } from './useMatches';
 import { NameTick } from '@/features/verify/VerifiedTick';
+import { useNow } from '@/features/billing/store';
 
 /** Chat tab: new matches row, then conversations with the newest message first. */
 export function ChatListScreen({ me }: { me: UserProfile }) {
@@ -20,8 +22,11 @@ export function ChatListScreen({ me }: { me: UserProfile }) {
   const items = useMatches(me);
   const { fresh, chats } = splitChats((items ?? []).filter((i) => i.other));
   const open = (id: string) => router.push(`/chat/${id}`);
+  const now = useNow();
   return (
     <TabScreen tab="chat" title="Chat">
+      {/* Once a Quick Meet plan runs out (milestone 16). */}
+      <PlanEndedCard me={me} />
       {items && fresh.length === 0 && chats.length === 0 ? (
         <EmptyNote title="No chats yet" text="Match with someone on Home, then say hello here." />
       ) : null}
@@ -77,6 +82,9 @@ export function ChatListScreen({ me }: { me: UserProfile }) {
                     </KitText>
                   </NameTick>
                 </View>
+                {planEndedFor(me, match.quickMeet, now) ? (
+                  <PlanEndedTag plan={match.quickMeet!} />
+                ) : null}
                 <KitText
                   numberOfLines={1}
                   style={{
